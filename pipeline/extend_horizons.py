@@ -57,8 +57,13 @@ for pos, g in T.groupby("pos"):
     print(pos, c.loc[[22, 25, 27, 29, 31, 33, 35]].round(2).to_string(), sep="\n")
 
 P = pd.read_csv(PROJ)
+# A player with no birthdate in nflverse (new signing) has no age; use his position's median age for
+# the aging curve lookup only, so one missing birthdate can't stop the build.
+age_lookup = P.age.fillna(P.groupby("pos").age.transform("median")).fillna(25)
+if P.age.isna().any():
+    print("no age, using position median:", ", ".join(P.loc[P.age.isna(), "name"].astype(str)))
 for h in (4, 5):
-    a = (P.age + h - 1).round().astype(int).clip(21, 40)
+    a = (age_lookup + h - 1).round().astype(int).clip(21, 40)
     s = np.array([curves[p].at[x, "s"] for p, x in zip(P.pos, a)])
     u = np.array([curves[p].at[x, "u"] for p, x in zip(P.pos, a)])
     r = np.array([curves[p].at[x, "r"] for p, x in zip(P.pos, a)])
