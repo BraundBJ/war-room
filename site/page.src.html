@@ -347,7 +347,7 @@ body.compact .tw td { font-size: 12.5px; }
         <label class="fl">From <select id="fTeam"></select></label>
         <label class="fl">I send up to <select id="fMax"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option></select></label>
         <label class="fl">Market fairness <select id="fFair"><option value="exact">Dead even (±3%)</option><option value="even" selected>About even</option><option value="over">I can overpay a bit</option><option value="under">Lean my way</option></select></label>
-        <label class="fl"><input type="checkbox" id="fPicks" checked> Include my picks</label>
+        <label class="fl"><input type="checkbox" id="fPicks"> Include my picks (future goal)</label>
         <button type="button" class="more" id="fGo">Find trades</button>
         <label class="fl">Your gain from <input type="number" id="fGmin" class="num" placeholder="any" step="250" aria-label="Minimum gain"> to <input type="number" id="fGmax" class="num" placeholder="any" step="250" aria-label="Maximum gain"></label>
       </div>
@@ -1189,6 +1189,7 @@ function tradeAdjustment(net, sent, received, direction) {
 }
 // Estimate required cuts without treating current reserve or taxi players as active space.
 function tradeRoster(t,outP,inP) {
+  if(!outP.size && !inP.length) return {roster:t.roster.slice(),dropped:[],overflow:0};
   const exempt = new Set([...(t.reserve || []), ...(t.rawTaxi || [])]);
   const raw = t.rawRoster || t.roster;
   const after = [...new Set(raw.filter(id=>!outP.has(id)).concat(inP))];
