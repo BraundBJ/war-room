@@ -25,6 +25,6 @@ def key(x):
 p['league_chain']=p.league_id.map(root).map(key)
 p['league_id']=p.league_id.map(key)
 p['draft_id']=p.draft_id.map(key)
+assert len(p)>0,"No draft picks collected; do not publish empty sample"
 p.to_csv(dest,index=False,compression={'method':'gzip','mtime':0})
 print("Archived",len(p),"picks from",p.draft_id.nunique(),"drafts")
-assert len(p)>0,"No draft picks collected; do not publish empty sample"

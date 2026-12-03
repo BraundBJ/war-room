@@ -203,7 +203,12 @@ def main():
             sys.exit(f"Sleeper user '{name}' not found.")
         db.execute("INSERT OR IGNORE INTO users(user_id) VALUES (?)", (u["user_id"],))
     for lid in a.seed_league:
-        insert_leagues(db, [get(f"/league/{lid}", lim)])
+        lg = get(f"/league/{lid}", lim)
+        if not lg:
+            print("Seed unavailable:", lid, flush=True)
+            continue
+        print("Seed", lid, "season", lg.get("season"), "qualifies", qualify(lg), flush=True)
+        insert_leagues(db, [lg])
         for u in get(f"/league/{lid}/users", lim) or []:
             db.execute("INSERT OR IGNORE INTO users(user_id) VALUES (?)", (u["user_id"],))
     db.commit()
@@ -294,6 +299,7 @@ def main():
                           (max(1, a.batch // len(user_seasons)),)).fetchall()
         if not rows:
             print("Ran out of users to explore. Add more seeds to continue.")
+            print("League coverage:", db.execute("SELECT season,qualifies,COUNT(*) FROM leagues GROUP BY season,qualifies").fetchall(), flush=True)
             break
         jobs = [(r[0], s) for r in rows for s in user_seasons]
         got = run_batch(pool, lambda j: get(f"/user/{j[0]}/leagues/nfl/{j[1]}", lim), jobs)

@@ -24,6 +24,7 @@ jobs:
       - name: Download public NFL history
         run: |
           set -e
+          rm -f rebuilt/results/picks.csv.gz rebuilt/results/provenance.txt
           mkdir -p /tmp/rookie-nfl rebuilt/results
           for y in $(seq 2017 2025); do
             curl -fsSL --retry 3 "https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_$y.csv" -o "/tmp/rookie-nfl/week_$y.csv"
@@ -34,9 +35,9 @@ jobs:
       - name: Collect and archive draft selections
         run: |
           set -e
-          python -u rebuilt/crawl.py --seed-league 1313707182407024640 --user-seasons 2025,2024,2022,2020,2019,2018 --target 5000 --rate 240 --batch 80 --max-minutes 60 --db /tmp/rookie-crawl.db
+          python -u rebuilt/crawl.py --seed-league 1313707182407024640 --seed-league 289646328504385536 --seed-league 198946952535085056 --seed-league 862818439088189440 --seed-league 994041566085910528 --user-seasons 2017,2018,2019,2020,2021,2022,2023,2024,2025,2026 --target 5000 --rate 240 --batch 80 --max-minutes 60 --db /tmp/rookie-crawl.db
           python rebuilt/export.py /tmp/rookie-crawl.db rebuilt/results/picks.csv.gz
-          printf 'run=%s\ncommit=%s\nseed=1313707182407024640\nrate=240\ntarget=5000\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > rebuilt/results/provenance.txt
+          printf 'run=%s\ncommit=%s\nseeds=1313707182407024640,289646328504385536,198946952535085056,862818439088189440,994041566085910528\nrate=240\ntarget=5000\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > rebuilt/results/provenance.txt
       - name: Recompute outcomes and validate candidate curves
         run: |
           python rebuilt/analyze.py /tmp/rookie-nfl rebuilt/results/picks.csv.gz rebuilt/results
