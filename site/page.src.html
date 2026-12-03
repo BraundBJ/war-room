@@ -378,7 +378,7 @@ body.compact .tw td { font-size: 12.5px; }
       <h2>How it works</h2>
       <p>Every player gets three numbers: actual value, value to a team and market value.</p>
       <ul>
-        <li><b>Actual value</b> is the statistical bet: expected points above a replacement-level starter in this league's lineup (1QB, 2RB, 2WR, 1TE, 3FLEX), over the rest of 2026 and the next five seasons, weighted by expected games. Future partial seasons contribute rather than being discarded. For the rest of 2026, injuries only count for players on IR or PUP. An upside premium retains 35% of the extra theoretical option value from uncertainty; this is a provisional modeling choice.</li>
+        <li><b>Actual value</b> is the statistical bet: expected points above a replacement-level starter in this league's lineup (1QB, 2RB, 2WR, 1TE, 3FLEX), over the rest of 2026 and the next five seasons, weighted by expected games. Future partial seasons contribute rather than being discarded. For the rest of 2026, injuries only count for players on IR or PUP. The central production estimate excludes a mathematical uncertainty bonus: chronological validation favored zero premium. Market values remain separate.</li>
         <li><b>Value to a team</b> re-simulates that team's lineup week by week with and without the player, simulating availability while ranking starters by forecast strength rather than realized performance. Empty lineup spots are filled from waivers at replacement level, so a player who wouldn't start is worth nothing to that team, and two good players are worth less than their sum if one would sit.</li>
         <li><b>The scale</b> runs from 0 to 10,000, with the league's most valuable player at 10,000. It is linear, so a 6,000 player is worth exactly two 3,000 players to a lineup that would start both.</li>
         <li><b>Market value</b> is what managers actually pay: FantasyCalc's dynasty values, built from real trades in leagues with the same format (QBs, team count, PPR). It is rescaled so its top 150 players add up to the same total as ours. "vs market" is our value minus the market's, in the viewing team's mode: positive means we like the player more than the market does.</li>
@@ -508,7 +508,7 @@ const expectedGames = (p, h) => p.eg?.[h] ?? (p.ph[h] || 0) * (p.gm[h] || 0);
 function aboveReplacement(p, h, r) {
   const mu = p.proj[h] || 0, sd = Math.max(0.5, p.sd[h] || 0.5), z = (mu - r) / sd;
   const central = Math.max(0, mu - r);
-  return central + 0.35 * (sd * phi(z) + (mu - r) * Phi(z) - central);
+  return central; // zero uncertainty premium selected on completed historical outcomes
 }
 const lpCache = new Map();
 function lineupPts(ids, h, ns = SIMS) {

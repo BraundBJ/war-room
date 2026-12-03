@@ -205,7 +205,7 @@ data = {
              "repl": settings["replacement_ppg"], "wC": settings["w_contender"], "wR": settings["w_rebuilder"],
              "cv": cv[["position", "horizon", "r2_calibrated", "auc_healthy", "resid_sd"]].to_dict("records"),
              "me": "BraundJB", "leagueId": LID, "scale": SCALE, "scaleC": SC_C, "scaleR": SC_R,
-             "modelVersion": "valuation-v2", "valuationBacktest": pd.read_csv(ROOT + "/stats/proj/valuation_backtest.csv").round(3).to_dict("records") if os.path.exists(ROOT + "/stats/proj/valuation_backtest.csv") else []},
+             "modelVersion": "valuation-v3", "valuationBacktest": pd.read_csv(ROOT + "/stats/proj/valuation_backtest.csv").round(3).to_dict("records") if os.path.exists(ROOT + "/stats/proj/valuation_backtest.csv") else []},
     "players": players, "teams": teams, "trades": log, "picks": pick_list, "slots": slot_rows,
     # rookie slot study (rookie/scripts/build_study_site.py) for the Draft study tab
     "study": json.load(open(ROOT + "/rookie/results/site_study.json")),

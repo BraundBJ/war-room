@@ -82,7 +82,7 @@ class League:
         z = (mu - floor) / np.maximum(sd, 0.5)
         central = np.maximum(mu - floor, 0)
         option = sd * norm.pdf(z) + (mu - floor) * norm.cdf(z)
-        ppg = np.maximum(mu, floor) + 0.35 * (option - central)
+        ppg = np.maximum(mu, floor)  # use the tested central-production valuation
         ppg = np.broadcast_to(ppg, (SIMS, n))
         p_play = np.array([min(1.0, V.at[p, f"eg{h}"] / max(WEEKS[h], 1)) for p in pids])
         avail = (np.column_stack([self._u(p, h) for p in pids]) < p_play) if n else np.zeros((SIMS, 0), bool)

@@ -254,9 +254,9 @@ pd.concat(OOF_ROWS).to_parquet(f"{OUT}/projection_oof.parquet")
 V = pd.concat(VALUE_ROWS, ignore_index=True)
 V.to_parquet(f"{OUT}/valuation_oof.parquet", index=False)
 def metrics(g):
-    return pd.Series({"n": len(g), "rank_corr": g.pred.corr(g.actual, method="spearman"),
+    return pd.Series({"n": len(g), "rank_corr": g.central.corr(g.actual, method="spearman"),
                       "baseline_rank_corr": g.baseline.corr(g.actual, method="spearman"),
-                      "mae": (g.pred - g.actual).abs().mean(),
+                      "mae": (g.central - g.actual).abs().mean(),
                       "baseline_mae": (g.baseline - g.actual).abs().mean(),
                       "games_mae": (g.games_pred - g.games_actual).abs().mean()})
 summary = V.groupby(["pos", "h"]).apply(metrics).reset_index()

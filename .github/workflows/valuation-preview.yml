@@ -44,7 +44,7 @@ jobs:
           python - <<'PY'
           import json, math, pandas as pd
           d=json.load(open('work/site/data.json'))
-          assert d['meta']['modelVersion']=='valuation-v2'
+          assert d['meta']['modelVersion']=='valuation-v3'
           assert len(d['players'])>300 and len(d['teams'])==12
           assert max(max(p['c'],p['rb']) for p in d['players'])==10000
           for p in d['players']:

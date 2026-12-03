@@ -27,7 +27,7 @@ SLOTS = {"QB": 1, "RB": 2, "WR": 2, "TE": 1}
 FLEX = 3
 W_CONTEND = {0: 1.0, 1: 0.5, 2: 0.25, 3: 0.1, 4: 0.0, 5: 0.0}
 W_REBUILD = {0: 0.15, 1: 0.8, 2: 1.0, 3: 0.8, 4: 0.5, 5: 0.3}
-UPSIDE_SHARE = 0.35  # provisional; tune with out-of-time valuation tests
+UPSIDE_SHARE = 0.0  # selected by chronological production-value holdout; market upside is separate
 # Same total weight for both modes (in full-season units; the rest of 2026 is 10 of 17 weeks), so a
 # value means points per season of that team's window and contender vs rebuilder only reflects WHEN
 # a player produces, not how many seasons are being added up.
