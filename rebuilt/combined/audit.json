@@ -1,0 +1,23 @@
+{
+  "candidate": {
+    "status": "candidate_not_deployed",
+    "classes": [
+      2019,
+      2020,
+      2021,
+      2022,
+      2023
+    ],
+    "min_classes_per_slot": 5,
+    "matched_picks": 23461,
+    "drafts": 664,
+    "league_chains": 327,
+    "unknown_pick_rows": 11937,
+    "source": "Sleeper snowball sample; not random"
+  },
+  "holdout_classes": [],
+  "holdout_rows": 0,
+  "retention_classes_min": 3,
+  "minimum_effective_players": 4.403411701256417,
+  "decision": "retain existing curves pending sufficient independent chronological validation and replacement-level comparison"
+}
