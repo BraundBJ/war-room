@@ -1,0 +1,27 @@
+name: Browser QA for validated preview (no deployment)
+on:
+  push:
+    branches: [valuation-browser-qa]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: valuation-preview
+          run-id: 47039167374
+          github-token: ${{ github.token }}
+          path: preview
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - name: Test real rendered site on desktop and mobile
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory preview/public >/tmp/qa-http.log 2>&1 &
+          node tests/browser-smoke.cjs
