@@ -1,0 +1,49 @@
+name: Combined archived rookie validation (no crawl or deployment)
+on:
+  push:
+    branches: [rookie-combined-validation]
+    paths: ['rebuilt/*.py', '.github/workflows/combined-rookie.yml']
+permissions:
+  contents: write
+jobs:
+  combine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pandas numpy scikit-learn
+      - name: Verify and merge archived inputs
+        run: |
+          mkdir -p /tmp/primary /tmp/historical rebuilt/combined /tmp/rookie-nfl
+          git archive b361bc5ed32991d12a2266e4238b1dda4264ef38 rebuilt/results | tar -x -C /tmp/primary
+          git archive 2aedfcff487f0888f6cacc18f1f0ea2828e6aeaf rebuilt/results | tar -x -C /tmp/historical
+          (cd /tmp/primary/rebuilt/results && sha256sum -c SHA256SUMS)
+          (cd /tmp/historical/rebuilt/results && sha256sum -c SHA256SUMS)
+          python rebuilt/merge_samples.py rebuilt/combined/picks.csv.gz /tmp/primary/rebuilt/results/picks.csv.gz /tmp/historical/rebuilt/results/picks.csv.gz
+          for y in $(seq 2017 2025); do
+            curl -fsSL --retry 3 "https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_$y.csv" -o "/tmp/rookie-nfl/week_$y.csv"
+          done
+          curl -fsSL --retry 3 https://github.com/nflverse/nflverse-data/releases/download/players/players.csv -o /tmp/rookie-nfl/players.csv
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/dynastyprocess/data/master/files/db_playerids.csv -o /tmp/rookie-nfl/db_playerids.csv
+          (cd /tmp/rookie-nfl && sha256sum *.csv) > rebuilt/combined/nfl_inputs.sha256
+          printf 'primary=b361bc5ed32991d12a2266e4238b1dda4264ef38\nhistorical=2aedfcff487f0888f6cacc18f1f0ea2828e6aeaf\n' > rebuilt/combined/provenance.txt
+      - name: Recompute and assess evidence
+        run: |
+          python rebuilt/analyze.py /tmp/rookie-nfl rebuilt/combined/picks.csv.gz rebuilt/combined
+          python rebuilt/audit_combined.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: combined-rookie-research
+          path: rebuilt/combined
+      - name: Archive combined results
+        run: |
+          (cd rebuilt/combined && find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+          git add rebuilt/combined
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Archive deduplicated combined rookie analysis"
+          git push origin HEAD:refs/heads/rookie-combined-validation
