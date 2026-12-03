@@ -502,23 +502,29 @@ function computeRepl(def, n) {
   for (const pos of POS4) { const i = pool.findIndex((x, j) => x.pos === pos && !used.has(j)); repl[pos] = i >= 0 ? pool[i].v : 0; }
   return repl;
 }
+// Shared assumptions with the Python model.
+const expectedGames = (p, h) => p.eg?.[h] ?? (p.ph[h] || 0) * (p.gm[h] || 0);
+function aboveReplacement(p, h, r) {
+  const mu = p.proj[h] || 0, sd = Math.max(0.5, p.sd[h] || 0.5), z = (mu - r) / sd;
+  const central = Math.max(0, mu - r);
+  return central + 0.35 * (sd * phi(z) + (mu - r) * Phi(z) - central);
+}
 const lpCache = new Map();
 function lineupPts(ids, h, ns = SIMS) {
   const key = h + '|' + ns + '|' + ids.slice().sort().join(',');
   if (lpCache.has(key)) return lpCache.get(key);
   const ps = ids.filter(id => byId.has(id) && !(h === 0 && L.taxi.has(id))).map(id => P[byId.get(id)]).filter(p => p.proj[h] != null);
-  const play = ps.map(p => Math.min(1, (p.ph[h] || 0) * (p.gm[h] || 0) / WEEKS[h]));
-  const dr = ps.map(p => draws(p.id, h)), zs = ps.map(p => zdraws(p.id, h));
+  const play = ps.map(p => Math.min(1, expectedGames(p,h) / Math.max(1,WEEKS[h])));
+  const dr = ps.map(p => draws(p.id, h));
   const fx = L.def.fixed, fl = L.def.flex, R = L.repl, FR = L.flexRepl;
-  const n = ps.length, vals = new Float64Array(n), order = [];
+  const n = ps.length, vals = ps.map(p => R[p.p] + aboveReplacement(p,h,R[p.p])), order = Array.from({length:n}, (_,i)=>i).sort((x,y)=>vals[y]-vals[x]);
   let sum = 0;
   for (let s = 0; s < ns; s++) {
-    order.length = 0;
-    for (let i = 0; i < n; i++) { if (dr[i][s] >= play[i]) continue; vals[i] = Math.max(0, ps[i].proj[h] + (ps[i].sd[h] || 0) * zs[i][s]); order.push(i); }
-    order.sort((x, y) => vals[y] - vals[x]);
+    // Availability is simulated; start decisions use forecast strength.
     let tot = 0;
     const need = {QB: fx.QB, RB: fx.RB, WR: fx.WR, TE: fx.TE}, fn = fl.map(g => g.n);
     for (const i of order) {
+      if (dr[i][s] >= play[i]) continue;
       const pos = ps[i].p, v = vals[i];
       if (need[pos] > 0) { tot += Math.max(v, R[pos]); need[pos]--; continue; }
       for (let g = 0; g < fn.length; g++) if (fn[g] > 0 && fl[g].pos.has(pos)) { tot += Math.max(v, FR[g]); fn[g]--; break; }
@@ -579,8 +585,8 @@ function computeValues() {
     const r = L.repl[p.p] ?? 0, v = {c: 0, cl: 0, ch: 0, rb: 0, rl: 0, rh: 0};
     for (const h of HZ) {
       const mu = p.proj[h]; if (mu == null) continue;
-      const sd = Math.max(0.5, p.sd[h] || 0.5), ph = p.ph[h] || 0, g = p.gm[h] || 0, z = (mu - r) / sd;
-      const vh = ph * (sd * phi(z) + (mu - r) * Phi(z)) * g, vl = ph * Math.max(0, (p.lo[h] ?? mu) - r) * g, vhi = ph * Math.max(0, (p.hi[h] ?? mu) - r) * g;
+      const g = expectedGames(p,h);
+      const vh = aboveReplacement(p,h,r) * g, vl = Math.max(0, (p.lo[h] ?? mu) - r) * g, vhi = Math.max(0, (p.hi[h] ?? mu) - r) * g;
       v.c += W.contender[h] * vh; v.cl += W.contender[h] * vl; v.ch += W.contender[h] * vhi;
       v.rb += W.rebuilder[h] * vh; v.rl += W.rebuilder[h] * vl; v.rh += W.rebuilder[h] * vhi;
     }
@@ -601,6 +607,7 @@ function buildTeams(raw) {
     const u = users.get(r.owner_id) || {}, s = r.settings || {};
     return {rid: r.roster_id, uid: r.owner_id, name: u.display_name || `Team ${r.roster_id}`, label: (u.metadata || {}).team_name || u.display_name || `Team ${r.roster_id}`,
       w: s.wins || 0, l: s.losses || 0, tie: s.ties || 0, pf: (s.fpts || 0) + (s.fpts_decimal || 0) / 100,
+      rawRoster: r.players || [], reserve: r.reserve || [], rawTaxi: r.taxi || [],
       roster: (r.players || []).filter(id => byId.has(id)), taxi: (r.taxi || []).filter(id => byId.has(id)), div: s.division || null};
   });
   const seen = new Map();
@@ -645,6 +652,7 @@ function simulateSeason() {
   for (let w = 1; w <= played; w++) (mu[w] || []).forEach(([rid, , pts]) => { const i = idx.get(rid); if (i != null && pts > 0) res.push(pts - pfpg[i]); });
   const sigma = res.length > 30 ? Math.sqrt(res.reduce((a, x) => a + x * x, 0) / res.length) : 25;
   const NS = future.length ? 6000 : 1, r = mulberry(crc32(L.id + '-season'));
+  const draftP = L.teams.map(() => new Float64Array(n));
   const rankP = L.teams.map(() => new Float64Array(n)), winsSum = new Float64Array(n), pfSum = new Float64Array(n);
   const divW = new Float64Array(n), pfW = new Float64Array(n);
   const wins = new Float64Array(n), pf = new Float64Array(n), off = new Float64Array(n), ord_ = [...Array(n).keys()];
@@ -655,6 +663,8 @@ function simulateSeason() {
       pf[a] += sa; pf[b] += sb; if (sa > sb) wins[a]++; else wins[b]++;
     }
     const seeds = seedOrder(wins, pf, ord_);
+    const standings = ord_.slice().sort((a,b)=>wins[a]-wins[b] || pf[a]-pf[b]);
+    standings.forEach((i,k)=>draftP[i][k]++);
     seeds.forEach((i, k) => { rankP[i][k]++; winsSum[i] += wins[i]; pfSum[i] += pf[i]; });
     if (L.divs) seeds.slice(0, L.divs.length).forEach(i => divW[i]++);
     if (L.pfSpot && L.divs) pfW[seeds[L.playoffTeams - 1]]++;
@@ -664,10 +674,10 @@ function simulateSeason() {
     const rp = Array.from(rankP[i], x => x / NS);
     t.sim = {rankP: rp, expW: winsSum[i] / NS, expL: games - winsSum[i] / NS, expPF: pfSum[i] / NS,
       pPO: rp.slice(0, L.playoffTeams).reduce((a, b) => a + b, 0), p1: rp[0], expRank: rp.reduce((a, p, k) => a + p * (k + 1), 0),
-      slotP: rp.slice().reverse(),   // rookie draft: worst record picks first
+      slotP: Array.from(draftP[i], x=>x/NS), // reverse regular-season standings, independent of playoff seeding
       pDiv: divW[i] / NS, pPF: pfW[i] / NS};
   });
-  L.simInfo = {weeksLeft: future.length, sigma, played, games};
+  L.simInfo = {weeksLeft: future.length, sigma, played, games, future, mean};
 }
 
 // playoff seeds for one simulated season. CTESPN: the division winners and the next two best records get in
@@ -862,6 +872,7 @@ async function fetchLeagueRaw(id) {
 function setLeague(raw, {isDefault = false, live = false, meUid = null} = {}) {
   const lg = raw.league, st = lg.settings || {}, sc = lg.scoring_settings || {};
   L = {id: String(lg.league_id), name: lg.name || 'League', raw, isDefault, live, matchups: raw.matchups || {},
+       activeLimit: (lg.roster_positions || []).filter(x => !['IR','TAXI'].includes(x)).length,
        def: lineupDef(lg.roster_positions), rounds: Math.max(1, Math.min(5, st.draft_rounds || 3)),
        playoffTeams: st.playoff_teams || 6, playoffStart: st.playoff_week_start || 15, rec: sc.rec ?? 1, teP: sc.bonus_rec_te || 0,
        divNames: lg.metadata || {},
@@ -943,8 +954,8 @@ const sbCache = new Map();
 function seasonVals(p) {
   const r = L.repl[p.p] ?? 0;
   return HZ.map(h => { const mu = p.proj[h]; if (mu == null) return 0;
-    const sd = Math.max(0.5, p.sd[h] || 0.5), z = (mu - r) / sd, g = h === 0 ? (p.gm[0] || 0) * 17 / Math.max(1, WEEKS[0]) : (p.gm[h] || 0);
-    return (h === 0 ? 1 : (p.ph[h] || 0)) * g * (sd * phi(z) + (mu - r) * Phi(z)); });
+    const g = expectedGames(p,h) * (h === 0 ? 17 / Math.max(1,WEEKS[0]) : 1);
+    return g * aboveReplacement(p,h,r); });
 }
 function sellBy(p) {
   if (sbCache.has(p.id)) return sbCache.get(p.id);
