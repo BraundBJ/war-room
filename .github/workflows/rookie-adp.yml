@@ -1,0 +1,47 @@
+name: Independent mock ADP validation (no deployment)
+on:
+  push:
+    branches: [rookie-adp-validation]
+    paths: ['rebuilt/mock_adp.py', '.github/workflows/rookie-adp.yml']
+permissions:
+  contents: write
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/rookie-adp-validation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pandas numpy scikit-learn lxml
+      - run: python -m compileall -q rebuilt
+      - name: Fetch historical inputs
+        run: |
+          set -e
+          mkdir -p /tmp/rookie-nfl rebuilt/mock_results
+          for y in $(seq 2017 2025); do
+            curl -fsSL --retry 3 "https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_$y.csv" -o "/tmp/rookie-nfl/week_$y.csv"
+          done
+          curl -fsSL --retry 3 https://github.com/nflverse/nflverse-data/releases/download/players/players.csv -o /tmp/rookie-nfl/players.csv
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/dynastyprocess/data/master/files/db_playerids.csv -o /tmp/rookie-nfl/db_playerids.csv
+          (cd /tmp/rookie-nfl && sha256sum *.csv) > rebuilt/mock_results/nfl_inputs.sha256
+      - run: python rebuilt/mock_adp.py /tmp/rookie-nfl rebuilt/mock_results
+      - name: Save outputs
+        if: always()
+        run: |
+          set -e
+          test "$GITHUB_REF" = refs/heads/rookie-adp-validation
+          test -d rebuilt/mock_results || exit 0
+          (cd rebuilt/mock_results && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+          git add rebuilt/mock_results
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Archive independent mock draft validation"
+          git push origin HEAD:refs/heads/rookie-adp-validation
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mock-adp-validation
+          path: rebuilt/mock_results
+          retention-days: 90

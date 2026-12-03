@@ -115,10 +115,10 @@ for slot,g in m.groupby('pick_no'):
     means=by.mean()
     ret.append({'pick':int(slot),'classes':len(by),'year3':means.vor3,'year4':means.vor4,'year5':means.vor5,'ratio4':means.vor4/means.vor3 if means.vor3>0 else None,'ratio5':means.vor5/means.vor3 if means.vor3>0 else None})
 pd.DataFrame(ret).to_csv(dest/'career_retention.csv',index=False)
-# Walk-forward: future classes never train earlier prediction; use same test slots.
+# Walk-forward: a three-year outcome must be completed before the draft year being predicted.
 tests=[]
 for year in sorted(c.cls.unique()):
-    tr=c[c.cls<year]; te=c[c.cls==year]
+    tr=c[c.cls+2<year]; te=c[c.cls==year]
     if tr.cls.nunique()<3:continue
     for y in ['cum_vor3','sustained_hit','peak_hit']:
         fit=tr.groupby('pick_no')[y].mean()
