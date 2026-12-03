@@ -23,6 +23,7 @@ import sys
 import zlib
 import numpy as np
 import pandas as pd
+from scipy.stats import norm
 
 SIMS = 3000
 WEEKS = {0: REST, 1: 17, 2: 17, 3: 17, 4: 17, 5: 17}
@@ -75,11 +76,15 @@ class League:
         n = len(pids)
         mu = np.array([V.at[p, f"ppg{h}"] for p in pids], float)
         sd = np.array([V.at[p, f"sd{h}"] for p in pids], float)
-        # each simulated season draws the player's PPG from his projected range (common random numbers)
-        Z = np.column_stack([self._z(p, h) for p in pids]) if n else np.zeros((SIMS, 0))
-        ppg = np.maximum(mu + sd * Z, 0)
+        # Start decisions use forecast strength, not the realized scoring draw.
         pos = np.array([V.at[p, "pos"] for p in pids], dtype=object)
-        p_play = np.array([min(1.0, V.at[p, f"phealthy{h}"] * V.at[p, f"games{h}"] / WEEKS[h]) for p in pids])
+        floor = np.array([repl[p] for p in pos])
+        z = (mu - floor) / np.maximum(sd, 0.5)
+        central = np.maximum(mu - floor, 0)
+        option = sd * norm.pdf(z) + (mu - floor) * norm.cdf(z)
+        ppg = np.maximum(mu, floor) + 0.35 * (option - central)
+        ppg = np.broadcast_to(ppg, (SIMS, n))
+        p_play = np.array([min(1.0, V.at[p, f"eg{h}"] / max(WEEKS[h], 1)) for p in pids])
         avail = (np.column_stack([self._u(p, h) for p in pids]) < p_play) if n else np.zeros((SIMS, 0), bool)
         score = np.where(avail, ppg, -np.inf)
         total = np.zeros(SIMS)

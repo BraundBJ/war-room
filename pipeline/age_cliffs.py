@@ -120,7 +120,9 @@ for h in range(2, MAXK + 1):
     for pos in POS:
         m = (P.pos == pos) & P.age.notna()
         age_h = P.loc[m, "age"].values + h
-        young = age_h < ONSET[pos] - 1
+        # Starter-derived optimistic floors are only justified for established starters.
+        proven = (P.loc[m, "e_games"].fillna(0).values >= min(6, WEEK)) & (P.loc[m, "e_ppg"].fillna(0).values >= lvl[pos])
+        young = (age_h < ONSET[pos] - 1) & proven
         clf3, _ = models[(pos, 3)]
         clfh, _ = models[(pos, h)]
         _, reg1 = models[(pos, 1)]
@@ -136,7 +138,7 @@ for h in range(2, MAXK + 1):
             s_ratio = clfh.predict_proba(X)[:, 1] / np.maximum(clf3.predict_proba(X)[:, 1], 1e-6)
             floor_ph = P.loc[m, "phealthy3"].values * np.minimum(1, s_ratio)
             ph = P.loc[m, f"phealthy{h}"].values
-            P.loc[m, f"phealthy{h}"] = np.maximum(ph, floor_ph)  # any age: the ratio itself carries the cliff
+            P.loc[m, f"phealthy{h}"] = np.where(proven, np.maximum(ph, floor_ph), ph)  # no starter-survival floor for unproven prospects
         prev = P.loc[m, f"ppg{h - 1}"].values
         X1 = feats(P.loc[m, "age"].values + h - 1, prev, pos)
         floor_ppg = prev * np.exp(reg1.predict(X1))

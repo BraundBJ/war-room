@@ -74,6 +74,7 @@ for h in (4, 5):
     P[f"ppg{h}_p10"] = P[f"ppg{h}"] - Z90 * sd
     P[f"ppg{h}_p90"] = P[f"ppg{h}"] + Z90 * sd
     P[f"games{h}"] = P["games3"]
+    P[f"partial_games{h}"] = P["partial_games3"]
 P.to_csv(PROJ, index=False)
 show = P[P.name.isin(["George Kittle", "Travis Kelce", "Derrick Henry", "Ashton Jeanty", "Jeremiyah Love", "Puka Nacua"])]
 print(show[["name", "age", "ppg3", "ppg4", "ppg5", "phealthy3", "phealthy4", "phealthy5"]].round(2).to_string(index=False))

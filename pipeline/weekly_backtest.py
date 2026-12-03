@@ -20,7 +20,7 @@ k = D.games_so_far / (D.games_so_far + 4)
 D["b_blend"] = (k * D.std_pts.fillna(D.ps_ppg) + (1 - k) * D.ps_ppg.fillna(D.std_pts))
 rows, preds = [], []
 for s in range(2018, 2026):
-    tr, te = D[(D.season != s) & (D.season >= 2016)], D[D.season == s]
+    tr, te = D[(D.season < s) & (D.season >= 2016)], D[D.season == s]
     m = HistGradientBoostingRegressor(max_iter=400, learning_rate=0.05, max_leaf_nodes=31, min_samples_leaf=40,
                                       l2_regularization=1.0, loss="squared_error", random_state=0)
     m.fit(tr[FEATS], tr.pts)

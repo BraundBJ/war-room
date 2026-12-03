@@ -194,7 +194,13 @@ def aggregate(df, label):
     return meta, f
 
 
-E = W[W.week <= EARLY_LAST]
+# Early features may only use games and injury information known by the cutoff.
+early_raw = W_all[W_all.week <= EARLY_LAST].copy()
+early_med = early_raw.groupby(["player_id", "season"]).offense_pct.transform("median")
+early_cut = ((early_raw.offense_pct < 0.5 * early_med) & (early_med >= 0.4)
+             & early_raw.next_wk.notna() & (early_raw.next_wk <= EARLY_LAST)
+             & pd.Series(np.array(missed_next) | np.array(listed_next), index=W_all.index).reindex(early_raw.index))
+E = early_raw.loc[~early_cut].copy()
 # each player's last three games inside weeks 1-7: catches mid-season role changes
 recent = E[E.groupby(["player_id", "season"]).week.rank(ascending=False, method="first") <= 3]
 parts = {
@@ -208,6 +214,11 @@ for label, df in parts.items():
     meta = m if meta is None else meta.combine_first(m)
     out.append(f)
 T = pd.concat([meta] + out, axis=1).copy().reset_index()
+# Actual outcomes include injury-shortened games; they still produced fantasy points.
+for label, frame in (("actual_full", W_all), ("actual_late", W_all[(W_all.week > EARLY_LAST) & (W_all.week <= LAST_WEEK)])):
+    actual = frame.groupby(["player_id", "season"]).agg(games=("week", "nunique"), pts=("pts", "sum"))
+    actual["ppg"] = actual.pts / actual.games
+    T = T.join(actual[["games", "ppg"]].add_prefix(label + "_"), on=["player_id", "season"])
 
 # --- role context at week 7: absent teammates, time since last game, depth chart --------------
 E_all = W_all[W_all.week <= EARLY_LAST]

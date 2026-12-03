@@ -100,7 +100,7 @@ if curve is None:
 
 # ---- value of a pick at a slot, by draft year -----------------------------------------------------
 H = {2027: {1: 1, 2: 2, 3: 3, 4: 4, 5: 5}, 2028: {1: 2, 2: 3, 3: 4, 4: 5}, 2029: {1: 3, 2: 4, 3: 5}}  # career year -> horizon
-CAREER_EXT = {4: 1.0, 5: 0.95}  # years 4-5 relative to year 3 (players are 25-26, near peak)
+CAREER_EXT = {4: 0.80, 5: 0.65}  # provisional aggregate attrition discount; saved curves only cover years 1-3
 
 
 def slot_value(pick, year, W):

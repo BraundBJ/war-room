@@ -54,6 +54,7 @@ for row in V.itertuples():
         "hi": [r(getattr(row, f"ppg{h}_p90")) for h in range(6)],
         "ph": [r(getattr(row, f"phealthy{h}"), 3) for h in range(6)],
         "gm": [r(getattr(row, f"games{h}"), 2) for h in range(6)],
+        "eg": [r(getattr(row, f"eg{h}"), 2) for h in range(6)],
         "sd": [r(getattr(row, f"sd{h}"), 2) for h in range(6)],
         "c": r(row.contender, 0), "cl": r(row.contender_lo, 0), "ch": r(row.contender_hi, 0),
         "rb": r(row.rebuilder, 0), "rl": r(row.rebuilder_lo, 0), "rh": r(row.rebuilder_hi, 0),
@@ -203,7 +204,8 @@ data = {
     "meta": {"built": datetime.date.today().isoformat(), "refreshed": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%MZ"), "throughWeek": WEEK, "restWeeks": REST, "season": 2026,
              "repl": settings["replacement_ppg"], "wC": settings["w_contender"], "wR": settings["w_rebuilder"],
              "cv": cv[["position", "horizon", "r2_calibrated", "auc_healthy", "resid_sd"]].to_dict("records"),
-             "me": "BraundJB", "leagueId": LID, "scale": SCALE, "scaleC": SC_C, "scaleR": SC_R},
+             "me": "BraundJB", "leagueId": LID, "scale": SCALE, "scaleC": SC_C, "scaleR": SC_R,
+             "modelVersion": "valuation-v2", "valuationBacktest": pd.read_csv(ROOT + "/stats/proj/valuation_backtest.csv").round(3).to_dict("records") if os.path.exists(ROOT + "/stats/proj/valuation_backtest.csv") else []},
     "players": players, "teams": teams, "trades": log, "picks": pick_list, "slots": slot_rows,
     # rookie slot study (rookie/scripts/build_study_site.py) for the Draft study tab
     "study": json.load(open(ROOT + "/rookie/results/site_study.json")),

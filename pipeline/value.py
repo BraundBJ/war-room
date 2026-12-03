@@ -26,7 +26,8 @@ TEAMS = 12
 SLOTS = {"QB": 1, "RB": 2, "WR": 2, "TE": 1}
 FLEX = 3
 W_CONTEND = {0: 1.0, 1: 0.5, 2: 0.25, 3: 0.1, 4: 0.0, 5: 0.0}
-W_REBUILD = {0: 0.0, 1: 0.3, 2: 0.8, 3: 1.0, 4: 1.0, 5: 0.8}
+W_REBUILD = {0: 0.15, 1: 0.8, 2: 1.0, 3: 0.8, 4: 0.5, 5: 0.3}
+UPSIDE_SHARE = 0.35  # provisional; tune with out-of-time valuation tests
 # Same total weight for both modes (in full-season units; the rest of 2026 is 10 of 17 weeks), so a
 # value means points per season of that team's window and contender vs rebuilder only reflects WHEN
 # a player produces, not how many seasons are being added up.
@@ -48,6 +49,15 @@ starters = {pos: int(pool[(pool.pos == pos) & pool.player_id.isin(start)].shape[
 print("replacement PPG", {k: round(v, 2) for k, v in repl.items()}, "starters", starters)
 
 P = pd.read_csv(PROJ)
+# Use actual available waiver-wire quality, capped at the theoretical starter threshold.
+_id_map = pd.read_csv(IDMAP, low_memory=False).dropna(subset=["gsis_id", "sleeper_id"])
+_map = dict(zip(_id_map.gsis_id, _id_map.sleeper_id.astype(int).astype(str)))
+_rostered = {str(pid) for roster in json.load(open(ROSTERS)) for pid in (roster.get("players") or [])}
+_free = P[P.player_id.map(_map).notna() & ~P.player_id.map(_map).isin(_rostered)]
+for pos in SLOTS:
+    candidates = (_free.loc[_free.pos == pos, "ppg1"] * (_free.loc[_free.pos == pos, "phealthy1"] / 0.85).clip(upper=1)).dropna().nlargest(2)
+    if len(candidates):
+        repl[pos] = max(0.0, min(repl[pos], float(candidates.mean())))
 # rest-of-2026 availability from the return-timing model: a healthy rest of season needs 4+ games,
 # so he must be back by week 14
 import os
@@ -92,10 +102,14 @@ for h in range(6):
     # A bad season costs nothing beyond being benched; a breakout counts in full.
     z = (P[f"ppg{h}"] - r) / P[f"sd{h}"]
     pos_part = P[f"sd{h}"] * norm.pdf(z) + (P[f"ppg{h}"] - r) * norm.cdf(z)
-    P[f"v{h}"] = P[f"phealthy{h}"] * pos_part * P[f"games{h}"]
-    P[f"v{h}_mean"] = P[f"phealthy{h}"] * (P[f"ppg{h}"] - r).clip(lower=0) * P[f"games{h}"]
+    ph = P[f"phealthy{h}"].clip(0, 1)
+    partial = P[f"partial_games{h}"].fillna(0) if h else 0.0
+    P[f"eg{h}"] = (ph * P[f"games{h}"] + (1 - ph) * partial).clip(0, REST if h == 0 else 17)
+    central = (P[f"ppg{h}"] - r).clip(lower=0)
+    P[f"v{h}"] = P[f"eg{h}"] * (central + UPSIDE_SHARE * (pos_part - central))
+    P[f"v{h}_mean"] = P[f"eg{h}"] * central
     for tag, col in (("_lo", f"ppg{h}_p10"), ("_hi", f"ppg{h}_p90")):
-        P[f"v{h}{tag}"] = P[f"phealthy{h}"] * (P[col] - r).clip(lower=0) * P[f"games{h}"]
+        P[f"v{h}{tag}"] = P[f"eg{h}"] * (P[col] - r).clip(lower=0)
 for name, wts in (("contender", W_CONTEND), ("rebuilder", W_REBUILD)):
     for tag in ("", "_lo", "_hi", "_mean"):
         P[f"{name}{tag}"] = sum(wts[h] * P[f"v{h}{tag}"] for h in wts)

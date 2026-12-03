@@ -21,6 +21,7 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
 from sklearn.metrics import roc_auc_score
+from scipy.stats import norm
 
 warnings.filterwarnings("ignore")
 FEAT, PLAYERS, OUT = sys.argv[1:4]
@@ -40,7 +41,7 @@ P_COLS = ["ppg", "games", "tgt_share", "car_share", "snap_pct", "opp_pg", "att_p
 
 full = T.set_index(["player_id", "season"])
 # base rows: present in season t, or healthy (4+ games) in t-1 and t <= CUR
-present = T[["player_id", "season"]]
+present = T.loc[T.early_games.fillna(0) > 0, ["player_id", "season"]]
 carried = T[T.full_games >= 4][["player_id", "season"]].assign(season=lambda d: d.season + 1)
 # plus every drafted player in his rookie and second seasons, stats or not, so injured or inactive
 # young players (e.g. a high pick who hasn't played) are trained on and projected from draft capital
@@ -77,13 +78,15 @@ X = X[X.pos.isin(POS)].reset_index(drop=True)
 
 # targets
 nxt = lambda c, k: full.reindex(pd.MultiIndex.from_arrays([X.player_id, X.season + k]))[c].values
-X["y0"] = np.where(nxt("late_games", 0) >= LATE_MIN, nxt("late_ppg", 0), np.nan)
-X["q0"] = (np.nan_to_num(nxt("late_games", 0)) >= LATE_MIN).astype(float)
-X["g0"] = np.nan_to_num(nxt("late_games", 0))
-for k in (1, 2, 3):
-    X[f"y{k}"] = np.where(nxt("full_games", k) >= 8, nxt("full_ppg", k), np.nan)
-    X[f"q{k}"] = (np.nan_to_num(nxt("full_games", k)) >= 8).astype(float)
-    X[f"g{k}"] = np.nan_to_num(nxt("full_games", k))
+for k in (0, 1, 2, 3):
+    prefix = "actual_late" if k == 0 else "actual_full"
+    threshold = LATE_MIN if k == 0 else 8
+    games = np.nan_to_num(nxt(prefix + "_games", k))
+    ppg = nxt(prefix + "_ppg", k)
+    X[f"g{k}"] = games
+    X[f"q{k}"] = (games >= threshold).astype(float)
+    X[f"actual_ppg{k}"] = np.nan_to_num(ppg)
+    X[f"y{k}"] = np.where(games >= threshold, ppg, np.nan)
 
 # recent minus full-window usage: the size of a role change
 for c in ["ppg", "tgt_share", "car_share", "snap_pct", "opp_pg"]:
@@ -116,6 +119,23 @@ reg_kw = dict(max_iter=300, learning_rate=0.05, max_leaf_nodes=15, min_samples_l
 cv_rows, preds = [], []
 cur = X[X.season == CUR].copy()
 OOF_ROWS = []
+VALUE_ROWS = []
+
+def calibration(y, pred):
+    mu = float(y.mean())
+    var = float(pred.var())
+    slope = float(np.clip(y.cov(pred) / var, 0, 1)) if var > 1e-9 else 0.0
+    return mu, slope
+
+def replacement_at(season):
+    pool = T[(T.season == season - 1) & (T.actual_full_games >= 8)].sort_values("actual_full_ppg", ascending=False)
+    selected = set()
+    for pos, count in (("QB", 12), ("RB", 24), ("WR", 24), ("TE", 12)):
+        selected.update(pool[pool.pos == pos].head(count).player_id)
+    selected.update(pool[~pool.player_id.isin(selected) & pool.pos.isin(["RB", "WR", "TE"])].head(36).player_id)
+    return {pos: float(pool[(pool.pos == pos) & ~pool.player_id.isin(selected)].actual_full_ppg.iloc[0]) for pos in POS}
+
+REPLACEMENT = {s: replacement_at(s) for s in range(2015, LAST_FULL + 1)}
 for pos in POS:
     D = X[X.pos == pos]
     out = cur[cur.pos == pos][["player_id", "name", "pos", "age", "exp", "e_games", "e_ppg", "p1_ppg"]].copy()
@@ -123,38 +143,64 @@ for pos in POS:
         tr = D[D.season <= LAST_T[h]]
         w = 0.5 ** ((LAST_T[h] - tr.season) / 6)
         healthy = tr[tr[f"y{h}"].notna()]
-        # season-held-out CV
-        oof = pd.Series(np.nan, index=healthy.index)
+        # Walk-forward: even training labels must have finished before the prediction season.
+        oof = pd.Series(np.nan, index=tr.index)
         oofq = pd.Series(np.nan, index=tr.index)
+        calibrated = pd.Series(np.nan, index=tr.index)
         for s in sorted(tr.season.unique()):
-            a, b = healthy[healthy.season != s], healthy[healthy.season == s]
-            if len(b):
-                m = HistGradientBoostingRegressor(**reg_kw).fit(a[FEATS], a[f"y{h}"], sample_weight=w[a.index])
-                oof[b.index] = m.predict(b[FEATS])
-            a, b = tr[tr.season != s], tr[tr.season == s]
-            c = HistGradientBoostingClassifier(**reg_kw).fit(a[FEATS], a[f"q{h}"], sample_weight=w[a.index])
-            oofq[b.index] = c.predict_proba(b[FEATS])[:, 1]
-        yv = healthy[f"y{h}"]
-        r2 = 1 - ((yv - oof) ** 2).sum() / ((yv - yv.mean()) ** 2).sum()
-        auc = roc_auc_score(tr[f"q{h}"], oofq)
-        # residual spread by prediction tercile (heteroscedastic bands)
-        res = (yv - oof)
-        bins = pd.qcut(oof, 3, labels=False, duplicates="drop")
-        lo = res.groupby(bins).quantile(0.1)
-        hi = res.groupby(bins).quantile(0.9)
-        edges = oof.quantile([1 / 3, 2 / 3]).values
+            past = tr[tr.season + h < s]
+            a = past[past[f"y{h}"].notna()]
+            b = tr[tr.season == s]
+            if len(a) < 100 or past[f"q{h}"].nunique() < 2 or s < 2015:
+                continue
+            fw = 0.5 ** ((s - 1 - h - past.season) / 6)
+            m = HistGradientBoostingRegressor(**reg_kw).fit(a[FEATS], a[f"y{h}"], sample_weight=fw[a.index])
+            c = HistGradientBoostingClassifier(**reg_kw).fit(past[FEATS], past[f"q{h}"], sample_weight=fw)
+            raw_pred = pd.Series(m.predict(b[FEATS]), index=b.index)
+            qpred = c.predict_proba(b[FEATS])[:, 1]
+            # Calibrate using only previous folds whose outcomes are known at this date.
+            prev = tr[(tr.season + h < s) & tr[f"y{h}"].notna() & oof.notna()]
+            if len(prev) >= 50:
+                mu_fold, slope_fold = calibration(prev[f"y{h}"], oof[prev.index])
+                pred = mu_fold + slope_fold * (raw_pred - mu_fold)
+                sd_fold = float((prev[f"y{h}"] - (mu_fold + slope_fold * (oof[prev.index] - mu_fold))).std())
+            else:
+                pred = raw_pred
+                sd_fold = float((a[f"y{h}"] - m.predict(a[FEATS])).std())
+            oof[b.index], oofq[b.index], calibrated[b.index] = raw_pred, qpred, pred
+            healthy_games = past.loc[past[f"q{h}"] == 1, f"g{h}"].mean()
+            partial_games = past.loc[past[f"q{h}"] == 0, f"g{h}"].mean()
+            expected_games = qpred * healthy_games + (1 - qpred) * partial_games
+            r = REPLACEMENT[s][pos]
+            sd_fold = max(0.5, sd_fold)
+            z = (pred - r) / sd_fold
+            central = (pred - r).clip(lower=0)
+            pv = expected_games * (central + 0.35 * (sd_fold * norm.pdf(z) + (pred - r) * norm.cdf(z) - central))
+            actual = b[f"g{h}"] * (b[f"actual_ppg{h}"] - r).clip(lower=0)
+            baseline = b.e_ppg.combine_first(b.p1_ppg).fillna(0)
+            baseline_value = (baseline - r).clip(lower=0) * expected_games
+            VALUE_ROWS.append(pd.DataFrame({"pos": pos, "h": h, "season": s, "player_id": b.player_id,
+                                           "pred": pv, "actual": actual, "baseline": baseline_value,
+                                           "games_pred": expected_games, "games_actual": b[f"g{h}"]}))
+        tested = healthy[calibrated[healthy.index].notna()]
+        yv = tested[f"y{h}"]
+        op = oof[tested.index]
+        cal_oof = calibrated[tested.index]
+        if len(tested) < 2:
+            raise ValueError(f"Insufficient walk-forward data: {pos} h{h}")
+        r2 = 1 - ((yv - op) ** 2).sum() / ((yv - yv.mean()) ** 2).sum()
+        aq = oofq.notna()
+        auc = roc_auc_score(tr.loc[aq, f"q{h}"], oofq[aq])
         games_q = tr.loc[tr[f"q{h}"] == 1, f"g{h}"].mean()
-        # calibration: shrink toward the healthy mean by the held-out slope (0..1)
-        mu = float(np.average(yv, weights=w[yv.index]))
-        slope = float(np.clip(np.cov(yv, oof)[0, 1] / np.var(oof, ddof=1), 0, 1))
-        res = yv - (mu + slope * (oof - mu))
-        cal_oof = mu + slope * (oof - mu)
-        OOF_ROWS.append(pd.DataFrame({"pos": pos, "h": h, "season": healthy.season.values, "player_id": healthy.player_id.values,
-                                      "y": yv.values, "oof": oof.values, "cal": cal_oof.values, "w": w[yv.index].values}))
+        partial_q = tr.loc[tr[f"q{h}"] == 0, f"g{h}"].mean()
+        mu, slope = calibration(yv, op)
+        res = yv - cal_oof
+        OOF_ROWS.append(pd.DataFrame({"pos": pos, "h": h, "season": tested.season.values, "player_id": tested.player_id.values,
+                                      "y": yv.values, "oof": op.values, "cal": cal_oof.values, "w": w[tested.index].values}))
         r2_cal = 1 - (res ** 2).sum() / ((yv - yv.mean()) ** 2).sum()
         bins = pd.qcut(cal_oof, 3, labels=False, duplicates="drop")
-        lo = res.groupby(bins).quantile(0.1)
-        hi = res.groupby(bins).quantile(0.9)
+        lo = res.groupby(bins).quantile(0.1).reindex(range(3)).fillna(res.quantile(0.1))
+        hi = res.groupby(bins).quantile(0.9).reindex(range(3)).fillna(res.quantile(0.9))
         edges = cal_oof.quantile([1 / 3, 2 / 3]).values
         cv_rows.append({"position": pos, "horizon": h, "train_rows": len(tr), "healthy_rows": len(healthy),
                         "r2_ppg": round(r2, 3), "r2_calibrated": round(r2_cal, 3), "slope": round(slope, 3), "auc_healthy": round(auc, 3),
@@ -174,9 +220,26 @@ for pos in POS:
         out[f"ppg{h}_p90"] = ppg + hi.reindex(b).values
         out[f"phealthy{h}"] = c.predict_proba(cp[FEATS])[:, 1]
         out[f"games{h}"] = games_q
+        out[f"partial_games{h}"] = partial_q
     preds.append(out)
 
 pd.concat(OOF_ROWS).to_parquet(f"{OUT}/projection_oof.parquet")
+V = pd.concat(VALUE_ROWS, ignore_index=True)
+V.to_parquet(f"{OUT}/valuation_oof.parquet", index=False)
+def metrics(g):
+    return pd.Series({"n": len(g), "rank_corr": g.pred.corr(g.actual, method="spearman"),
+                      "baseline_rank_corr": g.baseline.corr(g.actual, method="spearman"),
+                      "mae": (g.pred - g.actual).abs().mean(),
+                      "baseline_mae": (g.baseline - g.actual).abs().mean(),
+                      "games_mae": (g.games_pred - g.games_actual).abs().mean()})
+summary = V.groupby(["pos", "h"]).apply(metrics).reset_index()
+summary.to_csv(f"{OUT}/valuation_backtest.csv", index=False)
+# Evaluate multi-year rankings on identical player/season cohorts where all three future horizons exist.
+wide = V[V.h.between(1, 3)].pivot(index=["pos", "season", "player_id"], columns="h", values=["pred", "actual", "baseline"]).dropna()
+for profile, weights in (("contender", [0.5, 0.25, 0.1]), ("rebuilder", [0.8, 1.0, 0.8])):
+    result = pd.DataFrame({k: wide[k].mul(weights, axis=1).sum(axis=1) for k in ["pred", "actual", "baseline"]})
+    print(profile, "1-3 year value rank correlation", result.pred.corr(result.actual, method="spearman"),
+          "baseline", result.baseline.corr(result.actual, method="spearman"))
 cv = pd.DataFrame(cv_rows)
 cv.to_csv(f"{OUT}/projection_cv.csv", index=False)
 P = pd.concat(preds)
