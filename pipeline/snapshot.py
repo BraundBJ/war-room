@@ -16,7 +16,7 @@ SRC, OUT = sys.argv[1:3]
 D = json.load(open(SRC))
 mk = D.get("market") or {}
 r1 = lambda x: None if x is None else round(x, 1)
-snap = {"date": datetime.datetime.now(datetime.timezone.utc).date().isoformat(), "week": D["meta"].get("throughWeek"),
+snap = {"date": datetime.datetime.now(datetime.timezone.utc).date().isoformat(), "week": D["meta"].get("throughWeek"), "modelVersion": D["meta"].get("modelVersion", "valuation-v1"), "scaleC": D["meta"].get("scaleC"), "scaleR": D["meta"].get("scaleR"),
         "players": {p["id"]: [p.get("c"), p.get("rb"), mk.get(p["id"]), r1((p.get("proj") or [None])[0]),
                               r1((p.get("proj") or [None, None])[1])] for p in D["players"]},
         "picks": {k["id"]: [k.get("c"), k.get("rb"), mk.get(k["n"].split(" (")[0])] for k in D.get("picks", [])}}

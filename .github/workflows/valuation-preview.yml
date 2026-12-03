@@ -1,0 +1,65 @@
+name: Valuation overhaul preview (no deployment)
+on:
+  push:
+    branches: [valuation-overhaul]
+  pull_request:
+    branches: [main]
+    paths: ['pipeline/**', 'site/**', 'run.sh', '.github/workflows/valuation-preview.yml']
+permissions:
+  contents: read
+concurrency:
+  group: valuation-preview-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax checks
+        run: |
+          python -m compileall -q pipeline
+          bash -n run.sh
+          python -c "import re,pathlib; s=pathlib.Path('site/page.src.html').read_text(); pathlib.Path('/tmp/war-room.js').write_text(re.findall(r'<script>(.*?)</script>',s,re.S)[-1])"
+          node --check /tmp/war-room.js
+      - run: pip install -r requirements.txt
+      - uses: actions/cache/restore@v4
+        with:
+          path: work/stats/raw
+          key: nfl-raw-v1
+      - name: Rebuild and backtest
+        env:
+          MODE: full
+          WR_ROOT: ${{ github.workspace }}/work
+        run: ./run.sh
+      - name: Validate output
+        run: |
+          python - <<'PY'
+          import json, math, pandas as pd
+          d=json.load(open('work/site/data.json'))
+          assert d['meta']['modelVersion']=='valuation-v2'
+          assert len(d['players'])>300 and len(d['teams'])==12
+          assert max(max(p['c'],p['rb']) for p in d['players'])==10000
+          for p in d['players']:
+              assert all(math.isfinite(v) and v>=0 for v in [p['c'],p['rb']]),p['n']
+              assert all(0<=g<=17 for g in p['eg']),p['n']
+          b=pd.read_csv('work/stats/proj/valuation_backtest.csv')
+          assert len(b)==16 and b['n'].min()>0
+          print(b.to_string(index=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: valuation-preview
+          path: |
+            public/index.html
+            work/site/data.json
+            work/stats/proj/valuation_backtest.csv
+            work/stats/proj/projection_cv.csv

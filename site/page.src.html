@@ -378,8 +378,8 @@ body.compact .tw td { font-size: 12.5px; }
       <h2>How it works</h2>
       <p>Every player gets three numbers: actual value, value to a team and market value.</p>
       <ul>
-        <li><b>Actual value</b> is the statistical bet: expected points above a replacement-level starter in this league's lineup (1QB, 2RB, 2WR, 1TE, 3FLEX), over the rest of 2026 and the next three seasons, times the chance of a healthy season. For the rest of 2026, injuries only count for players on IR or PUP. It counts the whole range of outcomes, not just the average: a breakout season counts in full, while a bad one costs nothing beyond sitting on your bench. That's why young players and breakout candidates near replacement level keep real value.</li>
-        <li><b>Value to a team</b> re-simulates that team's lineup week by week with and without the player, drawing each player's season from his projected range. Empty lineup spots are filled from waivers at replacement level, so a player who wouldn't start is worth nothing to that team, and two good players are worth less than their sum if one would sit.</li>
+        <li><b>Actual value</b> is the statistical bet: expected points above a replacement-level starter in this league's lineup (1QB, 2RB, 2WR, 1TE, 3FLEX), over the rest of 2026 and the next five seasons, weighted by expected games. Future partial seasons contribute rather than being discarded. For the rest of 2026, injuries only count for players on IR or PUP. An upside premium retains 35% of the extra theoretical option value from uncertainty; this is a provisional modeling choice.</li>
+        <li><b>Value to a team</b> re-simulates that team's lineup week by week with and without the player, simulating availability while ranking starters by forecast strength rather than realized performance. Empty lineup spots are filled from waivers at replacement level, so a player who wouldn't start is worth nothing to that team, and two good players are worth less than their sum if one would sit.</li>
         <li><b>The scale</b> runs from 0 to 10,000, with the league's most valuable player at 10,000. It is linear, so a 6,000 player is worth exactly two 3,000 players to a lineup that would start both.</li>
         <li><b>Market value</b> is what managers actually pay: FantasyCalc's dynasty values, built from real trades in leagues with the same format (QBs, team count, PPR). It is rescaled so its top 150 players add up to the same total as ours. "vs market" is our value minus the market's, in the viewing team's mode: positive means we like the player more than the market does.</li>
       </ul>
@@ -388,8 +388,9 @@ body.compact .tw td { font-size: 12.5px; }
       <p>Teams are labeled by points scored so far plus projected rest-of-season lineup strength: the top six are contenders. Each team's own value uses its mode.</p>
       <p>The two modes share one scale: the top 150 players add up to the same total in both, so a player who is worth more to rebuilders shows a bigger rebuilder number. Young stars rank high in both; older players lose most of their rebuilder value.</p>
       <h3>Projections</h3>
-      <p>Models trained on 2012 to 2025 from the same point in the season: the weeks played so far, the previous two seasons, age, experience and draft capital. They were tested on seasons they never saw, and weak forecasts are pulled toward the average automatically. Accuracy for next season (share of variation in PPG explained):</p>
+      <p>Models trained on 2012 to 2025 from the same point in the season: the weeks played so far, the previous two seasons, age, experience and draft capital. They are tested chronologically, with training outcomes completed before each test season. Weak forecasts are pulled toward the average automatically. Accuracy for next season (share of variation in PPG explained):</p>
       <div class="tw"><table id="mCv"></table></div>
+      <h3>Valuation backtest</h3><p>Historical walk-forward predictions versus realized above-replacement points. Each fold trains on labels available before its season; the baseline uses observed current or prior-season PPG. These tests cover horizons 0–3 before later aging adjustments, not the entire final five-year valuation.</p><div class="tw"><table id="mValueCv"></table></div>
       <p>Ranges are 10th to 90th percentile outcomes. Past age 27 the models can only hold or lower a player's projection as he ages. 2030 and 2031 extend the 2029 projection with historical aging curves by position and age: how often a healthy player stays healthy, how often an injured one returns, and how PPG changes from one year to the next.</p>
       <p><b>Age cliffs.</b> The models alone underrate how fast older players fall off, because few players reach their mid 30s and the ones who do are survivors. So every fantasy-relevant season from 1999 to 2025 is used to measure, by position, age and scoring level, how often a player still has a healthy (8+ game) season one to five years later, with retirements and releases counted as misses, and how his PPG changes. From the cliff age (RB 27, WR and TE 29, QB 32) projections are pulled down to those rates whenever the model is higher. A starting RB at 29 has about a 35% chance of a healthy season three years later; at 33, about 12%.</p>
       <h3>Signals</h3>
@@ -399,7 +400,7 @@ body.compact .tw td { font-size: 12.5px; }
       <h3>Opportunity</h3>
       <p>Return timing comes from about 2,500 absences since 2012: how many games players listed Out with each injury type actually missed. IR means at least four games; torn ACLs and Achilles end the season. A player is gaining when a teammate at his position who held a real role is out, and at risk once that teammate is likely back.</p>
       <h3>Picks</h3>
-      <p>Each slot's value is the average lineup value that players taken there produced in their first three seasons, scored in this league's format. Slots that rest on few distinct players, like 1.01, are pulled toward a smooth curve across all slots, so a few great or terrible classes don't set the price. Picks add their value directly in trades rather than through the lineup simulation.</p>
+      <p>Each slot's value is the average lineup value that players taken there produced in their first three seasons, scored in this league's format. Slots that rest on few distinct players, like 1.01, are pulled toward a smooth curve across all slots, so a few great or terrible classes don't set the price. Picks add their value directly in trades rather than through the lineup simulation. Career years four and five use provisional 80% and 65% multipliers on the third-year outcome; the saved slot curves do not contain observed years four and five.</p>
       <h3>Season simulator</h3>
       <p>The rest of the regular season is played 6,000 times on the league's real schedule from Sleeper. Each team's weekly score is its projected lineup (the same week-by-week simulation as everything else), nudged a quarter of the way toward how it has actually scored, plus team-level uncertainty and the league's own week-to-week spread. Ties in record break on points for. In CTESPN the three division winners and the next two best records make the playoffs and are seeded 1 to 5 by record; the sixth seed is the most points for among everyone else. The projected 2027 rookie draft order is the reverse of the final regular-season standings, so it doesn't account for playoff results or lotteries.</p>
       <h3>Team rankings</h3>
@@ -423,7 +424,7 @@ body.compact .tw td { font-size: 12.5px; }
       <h3>Trade grades</h3>
       <p>Every two-team trade re-scored at today's values: what each team got minus what it gave, in that team's current mode, plus the same at market value. 2026 startup picks aren't valued.</p>
       <h3>Value history</h3>
-      <p>Every player's and pick's contender, rebuilder and market values are saved once a day, starting November 15, 2026. A player shows Buy low when his market value fell 12% or more over four weeks while ours held at least 10 points better, and Sell high for the reverse. Flags start once two weeks of history exist.</p>
+      <p>Every player's and pick's contender, rebuilder and market values are saved once a day, starting November 15, 2026. A player shows Buy low when his market value fell 12% or more over four weeks while ours held at least 10 points better, and Sell high for the reverse. Flags require at least two weeks of history under the same model version and adjust for changes in valuation normalization; old history remains visible.</p>
       <p class="mut" id="mBuilt"></p>
       <h3>Personal trade guardrail</h3>
       <p><label class="fl"><input type="checkbox" id="tradeGuardrail"> Enable 10% conservative trade adjustment</label></p>
@@ -1657,6 +1658,8 @@ function renderMethod() {
   document.getElementById('mWeights').textContent = `Each mode spreads the same total weight across seasons, so contender and rebuilder values are directly comparable and only differ by when a player produces. Contenders: ${shareTxt(M.wC)}. Rebuilders: ${shareTxt(M.wR)}. Replacement level in ${L.name} is ${L.repl.QB.toFixed(1)} PPG at QB, ${L.repl.RB.toFixed(1)} at RB, ${L.repl.WR.toFixed(1)} at WR and ${L.repl.TE.toFixed(1)} at TE.`;
   const cvh = ['Rest of 2026', 'Next season', 'Two seasons out', 'Three seasons out'];
   document.getElementById('mCv').innerHTML = `<thead><tr><th>Horizon</th>${POS4.map(p => `<th>${p}</th>`).join('')}</tr></thead><tbody>${[0, 1, 2, 3].map(h => `<tr><td>${cvh[h]}</td>${POS4.map(p => { const r = M.cv.find(x => x.position === p && x.horizon === h); return `<td>${r ? r.r2_calibrated.toFixed(2) : '—'}</td>`; }).join('')}</tr>`).join('')}</tbody>`;
+  const valueCv = M.valuationBacktest || [];
+  document.getElementById('mValueCv').innerHTML = '<thead><tr><th>Position</th><th>Horizon</th><th>N</th><th>Rank correlation</th><th>Baseline rank</th><th>Value MAE</th><th>Baseline MAE</th></tr></thead><tbody>' + valueCv.map(x=>`<tr><td>${esc(x.pos)}</td><td>${x.h}</td><td>${f0(x.n)}</td><td>${f1(x.rank_corr)}</td><td>${f1(x.baseline_rank_corr)}</td><td>${f1(x.mae)}</td><td>${f1(x.baseline_mae)}</td></tr>`).join('') + '</tbody>';
   document.getElementById('mBuilt').textContent = `Projections built ${M.built} from nflverse data through week ${M.throughWeek}. League data ${L.live ? 'loaded live from Sleeper' : 'from the weekly build'}.`;
   document.getElementById('asof').textContent = `2026 season · stats through week ${M.throughWeek} · built ${M.built}`;
 }
@@ -1996,12 +1999,17 @@ function histMove(id) {
   if (!histReady()) return null;
   const h = (id.startsWith('pk-') ? HIST.k : HIST.p)[id]; if (!h) return null;
   const n = HIST.dates.length, tEnd = Date.parse(HIST.dates[n - 1]);
-  const j = HIST.dates.findIndex(d => tEnd - Date.parse(d) <= 28 * DAY);
+  const version = M.modelVersion || "valuation-v1";
+  const versions = HIST.versions || HIST.dates.map(()=> "valuation-v1");
+  if (versions[n-1] !== version) return null;
+  const j = HIST.dates.findIndex((d,i) => versions[i] === version && tEnd - Date.parse(d) <= 28 * DAY);
   if (j < 0 || tEnd - Date.parse(HIST.dates[j]) < 14 * DAY) return null;
   const k = (L.teamBy.get(ME) || {}).mode === 'rebuilder' ? 1 : 0;
   const o0 = h[k][j], o1 = h[k][n - 1], m0 = h[2][j], m1 = h[2][n - 1];
   if (!m0 || m1 == null || !o0 || o1 == null || m0 < 300) return null;
-  const dm = m1 / m0 - 1, dO = o1 / o0 - 1;
+  const scales = k === 0 ? HIST.scaleC : HIST.scaleR;
+  if (!scales?.[j] || !scales?.[n-1]) return null;
+  const dm = m1 / m0 - 1, dO = (o1 / scales[n-1]) / (o0 / scales[j]) - 1;
   return {dm, dO, days: Math.round((tEnd - Date.parse(HIST.dates[j])) / DAY),
     flag: dm <= -0.12 && dO - dm >= 0.10 ? 'buy' : dm >= 0.12 && dm - dO >= 0.10 ? 'sell' : null};
 }

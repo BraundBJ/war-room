@@ -38,7 +38,9 @@ def pack(key):
     return out
 
 
-H = {"dates": dates, "p": pack("players"), "k": pack("picks")}
+H = {"dates": dates, "p": pack("players"), "k": pack("picks"),
+     "versions": [s.get("modelVersion", "valuation-v1") for s in snaps],
+     "scaleC": [s.get("scaleC") for s in snaps], "scaleR": [s.get("scaleR") for s in snaps]}
 os.makedirs(os.path.dirname(os.path.abspath(OUT)), exist_ok=True)
 json.dump(H, open(OUT, "w"), separators=(",", ":"))
 print(OUT, len(dates), "days", len(H["p"]), "players", round(os.path.getsize(OUT) / 1024), "KB")

@@ -16,7 +16,7 @@ cp "$REPO/data/site_study.json" "$WR_ROOT/rookie/results/"
 
 get() { [ -s "$2" ] && [ "${3:-}" != fresh ] && return 0; curl -sSfL --retry 3 -o "$2.tmp" "$1" && mv "$2.tmp" "$2" || { rm -f "$2.tmp"; echo "skip $1"; }; }
 MODE="${MODE:-full}"
-if [ "$MODE" = light ] && [ ! -s "$S/proj/projections_2026.csv" -o ! -s "$S/features.parquet" -o ! -s "$S/week.json" ]; then
+if [ "$MODE" = light ] && { [ ! -s "$S/proj/projections_2026.csv" ] || [ ! -s "$S/features.parquet" ] || [ ! -s "$S/week.json" ] || ! head -n 1 "$S/proj/projections_2026.csv" | grep -q "partial_games5"; }; then
   echo "no cached weekly model: running the full build"; MODE=full
 fi
 if [ "$MODE" = light ]; then
