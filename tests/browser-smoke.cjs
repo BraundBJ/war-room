@@ -26,9 +26,14 @@ const assert = require('node:assert/strict');
   await page.locator('#tA').selectOption(teams[0]);await page.locator('#tB').selectOption(teams[1]);
   await page.locator('#lA input').first().check();await page.locator('#lB input').first().check();
   assert.doesNotMatch(await page.locator('#verdicts').innerText(),/Personal trade guardrail/);
+  await page.locator('#lA input:checked').uncheck(); await page.locator('#lB input:checked').uncheck();
+  const pk=page.locator('#lA input[value^="pk-"]').first(); await pk.check();
+  const pickOnly=await page.locator('#verdicts').innerText(); assert.match(pickOnly,/Future draft capital gained \/ lost/); assert.ok(!/NaN|Infinity/.test(pickOnly));
+  await pk.uncheck();
   for(const tab of ['team','week','players','trade','league','picks','study','signals','method']){
    await page.evaluate(t=>location.hash=t,tab);
    await page.waitForFunction(t=>!document.getElementById('v-'+t).hidden,tab);
+   if(tab==='picks'){const rows=page.locator('table[data-key="allpicks"] tbody tr'); assert.ok(await rows.count()>0); const vals=await rows.evaluateAll(rs=>rs.map(r=>[r.cells[4].textContent,r.cells[5].textContent])); assert.ok(vals.every(([c,r])=>Number(c.replaceAll(',',''))===0 && Number.isFinite(Number(r.replaceAll(',',''))) && Number(r.replaceAll(',',''))>=0)); assert.ok(vals.some(([,r])=>Number(r.replaceAll(',',''))>0)); }
   }
   await page.evaluate(()=>location.hash='trade');await page.waitForFunction(()=>!document.getElementById('v-trade').hidden);
   await page.evaluate(()=>location.hash='method'); await page.locator('#tradeGuardrail').uncheck(); await page.evaluate(()=>location.hash='trade'); await page.locator('#verdicts').waitFor({state:'visible'});
