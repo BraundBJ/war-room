@@ -1,0 +1,31 @@
+name: Verify deployed War Room (read only)
+on:
+  push:
+    branches: [valuation-live-qa]
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - name: Confirm the actual deployed version
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS --max-time 20 'https://braundbj.github.io/war-room/?qa=valuation-v4' -o /tmp/site.html && grep -q '"modelVersion":"valuation-v4"' /tmp/site.html; then
+              echo 'Verified valuation-v4 on GitHub Pages'
+              exit 0
+            fi
+            sleep 20
+          done
+          echo 'Expected deployment is not yet available'
+          exit 1
+      - name: Verify production desktop and mobile with network enabled
+        env:
+          WAR_ROOM_LIVE_URL: https://braundbj.github.io/war-room/
+        run: node tests/browser-smoke.cjs
