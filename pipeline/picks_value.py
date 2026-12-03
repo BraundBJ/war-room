@@ -6,8 +6,8 @@
    in proportion to how few distinct players a slot rests on (1.01 is about four per class), and
    kept from rising with pick number.
 2. Pick values: a 2027 pick's rookie plays 2027-2031 (horizons 1-5), a 2028 pick 2028-2031, a 2029
-   pick 2029-2031. Career years 4-5 use provisional aggregate attrition multipliers (80%, 65%). Weighted by the same
-   contender / rebuilder season weights as players, through 2031.
+   pick 2029-2031. Career years 4-5 retain the legacy provisional multipliers (100%, 95%). Picks contribute only
+   to future/rebuilder value, with the same rebuilder weights as players through 2031.
 3. Slots: 2027 picks use a simulated finish (points for so far + projected rest-of-season lineup
    points, with noise; worst team picks first). 2028 and 2029 picks average over all twelve slots.
 
@@ -27,7 +27,7 @@ LG = ROOT + "/league/raw"
 TEAMS, ROUNDS = 12, 3
 st = json.load(open(ROOT + "/stats/proj/actual_values_settings.json"))
 REPL = st["replacement_ppg"]
-WC = {int(k): v for k, v in st["w_contender"].items()}
+WC = {int(k): 0.0 for k in st["w_contender"]}  # future-only draft capital
 WR = {int(k): v for k, v in st["w_rebuilder"].items()}
 
 # ---- historical slot curves ---------------------------------------------------------------------
@@ -101,7 +101,7 @@ if curve is None:
 
 # ---- value of a pick at a slot, by draft year -----------------------------------------------------
 H = {2027: {1: 1, 2: 2, 3: 3, 4: 4, 5: 5}, 2028: {1: 2, 2: 3, 3: 4, 4: 5}, 2029: {1: 3, 2: 4, 3: 5}}  # career year -> horizon
-CAREER_EXT = {4: 0.80, 5: 0.65}  # provisional aggregate attrition discount; saved curves only cover years 1-3
+CAREER_EXT = {4: 1.0, 5: 0.95}  # legacy assumptions, not observed years 4-5
 
 
 def slot_value(pick, year, W):
