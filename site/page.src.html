@@ -1186,11 +1186,25 @@ function tradeAdjustment(net, sent, received, direction) {
   const amount = direction * 0.1 * Math.max(sent, received, 0);
   return {net: net + amount, amount, s: clampS(100 * (net + amount) / Math.max(sent, received, 1))};
 }
+// Estimate required cuts without treating current reserve or taxi players as active space.
+function tradeRoster(t,outP,inP) {
+  const exempt = new Set([...(t.reserve || []), ...(t.rawTaxi || [])]);
+  const raw = t.rawRoster || t.roster;
+  const after = [...new Set(raw.filter(id=>!outP.has(id)).concat(inP))];
+  const active = after.filter(id=>!exempt.has(id) || inP.includes(id));
+  const originalActive = raw.filter(id=>!exempt.has(id)).length;
+  const excess = L.activeLimit ? Math.max(0,active.length - Math.max(L.activeLimit,originalActive)) : 0;
+  const asset = id => { const p = P[byId.get(id)]; return p ? Math.max(p.c || 0,p.rb || 0) : 0; };
+  const dropped = active.slice().sort((a,b)=>asset(a)-asset(b) || String(a).localeCompare(String(b))).slice(0,excess);
+  const dropSet = new Set(dropped);
+  return {roster:after.filter(id=>!dropSet.has(id) && byId.has(id)), dropped, overflow:Math.max(0,active.length - L.activeLimit - dropped.length)};
+}
 function evalSide(name, out, inn, partner) {
   const t = L.teamBy.get(name), base = baseOf(name);
   const outP = new Set([...out].filter(id => !isPick(id))), inP = [...inn].filter(id => !isPick(id));
   const outK = [...out].filter(isPick).map(id => L.pickById.get(id)), inK = [...inn].filter(isPick).map(id => L.pickById.get(id));
-  const after = seasonPts(t.roster.filter(id => !outP.has(id)).concat(inP));
+  const moved = tradeRoster(t,outP,inP);
+  const after = seasonPts(moved.roster);
   const without = seasonPts(t.roster.filter(id => !outP.has(id)));
   const withIn = seasonPts(t.roster.concat(inP));
   const d = after.map((x, h) => x - base[h]);
@@ -1198,11 +1212,12 @@ function evalSide(name, out, inn, partner) {
   const kv = (ks, mode) => ks.reduce((a, k) => a + pickVal(k, mode), 0);
   const direction = guardDirection(name, partner);
   const score = mode => { const net = weigh(d, mode) + kv(inK, mode) - kv(outK, mode), Lo = weigh(lose, mode) + kv(outK, mode), G = weigh(gain, mode) + kv(inK, mode);
-    return {...tradeAdjustment(net, Lo, G, direction), L: Lo, G}; };
+    return {...tradeAdjustment(net, Lo, G, direction), rawNet:net, L: Lo, G}; };
   const sc = score('contender'), sr = score('rebuilder');
   return {t, d, c: sc.net, r: sr.net, sc: sc.s, sr: sr.s, mine: t.mode === 'contender' ? sc.net : sr.net,
           own: t.mode === 'contender' ? sc.s : sr.s, G: t.mode === 'contender' ? sc.G : sr.G, L: t.mode === 'contender' ? sc.L : sr.L,
-          adjustment: t.mode === 'contender' ? sc.amount : sr.amount, direction};
+          adjustment: t.mode === 'contender' ? sc.amount : sr.amount, direction, dropped:moved.dropped, overflow:moved.overflow,
+          rawC:sc.rawNet, rawR:sr.rawNet, rawOwn:t.mode === 'contender' ? sc.rawNet : sr.rawNet};
 }
 const scaleRow = (label, v) => {
   const w = Math.abs(v) / 2, left = v >= 0 ? 50 : 50 - w;
@@ -1218,6 +1233,8 @@ function verdictCard(res) {
     <div class="row mut"><span>Value sent / received</span><span>${f0(res.L)} / ${f0(res.G)}</span></div>
     ${res.direction ? `<div class="row mut"><span>Personal trade guardrail (10%)</span><span>${sgv(res.adjustment)}</span></div>` : ''}
     <div class="row mut"><span>Net value, their mode${res.direction ? ' (adjusted)' : ''}</span><span>${sgv(res.mine)}</span></div>
+    ${res.dropped.length ? `<div class="row mut"><span>Estimated cuts</span><span>${res.dropped.map(id=>esc(P[byId.get(id)]?.n || "Unmodeled player "+id)).join(", ")}</span></div>` : ""}
+    ${res.overflow && L.activeLimit ? `<div class="row mut"><span>Existing roster overflow</span><span>${res.overflow}</span></div>` : ""}
     <div class="row mut"><span>Lineup points by season</span><span></span></div>
     ${['Rest of 2026', '2027', '2028', '2029', '2030', '2031'].map((lab, h) => `<div class="row"><span>${lab}</span><span>${sg(res.d[h])}</span></div>`).join('')}</div>`;
 }
@@ -1228,7 +1245,8 @@ function renderVerdicts() {
   const a = evalSide(tA.value, pickA, pickB, tB.value), b = evalSide(tB.value, pickB, pickA, tA.value);
   const overall = (a.own - b.own) / 2;
   let what;
-  if (Math.abs(overall) < 10) what = a.own >= 10 && b.own >= 10 ? 'Both teams gain, about evenly' : 'Fair trade';
+  if (a.own < -10 && b.own < -10) what = 'Both teams lose';
+  else if (Math.abs(overall) < 10) what = a.own >= 10 && b.own >= 10 ? 'Both teams gain, about evenly' : 'Fair trade';
   else { const w = overall > 0 ? a : b, l = overall > 0 ? b : a; what = l.own >= 10 ? `Both gain, ${w.t.name} gains more` : `${w.t.name} wins`; }
   box.innerHTML = `<div class="overall" style="grid-column:1/-1"><span class="what">${esc(what)}</span>
       <span class="big ${Math.abs(overall) >= 10 ? 'num-good' : ''}">${Math.abs(overall) < 0.5 ? '0' : (overall > 0 ? '+' : '−') + Math.abs(Math.round(overall))}</span>
@@ -1318,7 +1336,8 @@ async function findTrades() {
       const c = short[i], give = new Set(c.pkg.map(a => a.id)), get = new Set([c.x.p.id]);
       const a = evalSide(ME, give, get, c.t.name);
       const mine = goal === 'contender' ? a.c : a.r, myScore = goal === 'contender' ? a.sc : a.sr;
-      if (mine > 0) res.push({c, a, mine, myScore});
+      const b = evalSide(c.t.name, get, give, ME);
+      if (mine > 0 && b.rawOwn >= -1) res.push({c, a, b, mine, myScore});
     }
     res.sort((u, v) => v.mine - u.mine);
     fResults = {goal, list: res};
@@ -1330,9 +1349,9 @@ function renderFinder() {
   if (!fResults) { out.innerHTML = ''; return; }
   const gmin = parseFloat(document.getElementById('fGmin').value), gmax = parseFloat(document.getElementById('fGmax').value);
   const shown = fResults.list.map((r, i) => ({r, i})).filter(({r}) => (Number.isNaN(gmin) || r.mine >= gmin) && (Number.isNaN(gmax) || r.mine <= gmax));
-  if (!fResults.list.length) { out.innerHTML = '<p class="empty">No market-fair deals that help you. Try another goal, position or team, a looser fairness setting, or sending more players.</p>'; return; }
+  if (!fResults.list.length) { out.innerHTML = '<p class="empty">No market-fair deals that help both teams under these assumptions. Try another goal, position or team, a looser fairness setting, or sending more players.</p>'; return; }
   const nm = a => a.k ? `${esc(a.k.n)} <span class="mut">${f0(a.k.mv)}</span>` : `<span class="pos">${a.p.p}</span>${esc(a.p.n)} <span class="mut">${f0(a.p.mv)}</span>`;
-  out.innerHTML = `<p class="mut" style="margin:0 0 6px;font-size:12px">${shown.length} of ${fResults.list.length} deals${shown.length < fResults.list.length ? ' in that gain range' : ''}</p><div class="tw tall"><table data-key="finder"><thead><tr><th>You get</th><th class="l">You send</th><th class="l">From</th><th>Market: get / send</th><th>Market balance</th><th>Your gain</th><th>Rest of 2026 / wk</th><th>Your score</th><th></th></tr></thead><tbody>${shown.map(({r, i}) => {
+  out.innerHTML = `<p class="mut" style="margin:0 0 6px;font-size:12px">${shown.length} of ${fResults.list.length} deals${shown.length < fResults.list.length ? ' in that gain range' : ''}</p><div class="tw tall"><table data-key="finder"><thead><tr><th>You get</th><th class="l">You send</th><th class="l">From</th><th>Market: get / send</th><th>Market balance</th><th>Your gain</th><th>Their gain (unadjusted)</th><th>Rest of 2026 / wk</th><th>Your score</th><th></th></tr></thead><tbody>${shown.map(({r, i}) => {
     const bal = r.c.mSend / r.c.mGet - 1;
     return `<tr>
     <td data-s="${esc(r.c.x.p.n)}"><span class="pl"><span class="pos">${r.c.x.p.p}</span><button type="button" class="pname" data-pid="${r.c.x.p.id}">${esc(r.c.x.p.n)}</button><span class="meta"><span class="rk">${rankTxt(r.c.x.p)}</span> · ${esc(r.c.x.p.t || 'FA')} · ${r.c.x.p.age != null ? r.c.x.p.age.toFixed(0) : '—'} yrs</span></span></td>
@@ -1341,10 +1360,11 @@ function renderFinder() {
     <td data-v="${r.c.mGet.toFixed(0)}">${f0(r.c.mGet)} / ${f0(r.c.mSend)}</td>
     <td data-v="${bal.toFixed(3)}">${Math.abs(bal) < 0.03 ? 'Even' : bal > 0 ? `You add ${pct(bal)}` : `You save ${pct(-bal)}`}</td>
     <td data-v="${r.mine.toFixed(0)}"><b>${sgv(r.mine)}</b></td>
+    <td data-v="${r.b.rawOwn.toFixed(0)}">${sgv(r.b.rawOwn)}</td>
     <td data-v="${(r.a.d[0] / WEEKS[0]).toFixed(2)}">${sg(r.a.d[0] / WEEKS[0])}</td>
     <td data-v="${r.myScore.toFixed(0)}" class="${r.myScore >= 10 ? 'num-good' : ''}">${sgv(r.myScore)}</td>
     <td><button type="button" class="more fLoad" data-i="${i}">Open</button></td></tr>`; }).join('')}</tbody></table></div>
-    <div class="legend"><span>Deals are about even at FantasyCalc market prices, so they look fair to the other owner</span><span>Your gain: what the deal does for your lineup in your goal's mode</span></div>`;
+    <div class="legend"><span>Deals pass the market filter and must also be non-negative for the other team in its own mode (before your personal guardrail)</span><span>Your gain: what the deal does for your lineup in your goal's mode</span></div>`;
   out.querySelectorAll('.fLoad').forEach(bt => bt.addEventListener('click', () => {
     const r = fResults.list[+bt.dataset.i];
     if (!tradeReady) initTrade();
