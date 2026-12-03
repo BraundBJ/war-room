@@ -6,7 +6,7 @@ experience and draft capital. Targets per horizon h:
   h=1..3  season t+h, PPG if 8+ games (a healthy season)
 Two models per position x horizon (gradient boosting, NaN-native):
   PPG given a healthy season, and the probability of a healthy season.
-Season-held-out CV gives honest accuracy and residual spread (binned by prediction level).
+Walk-forward CV uses completed historical labels; residuals are binned by prediction level.
 Recency weight: 6-season half-life, the v3.5 finding.
 
 Usage: python3 -I project.py FEATURES PLAYERS_CSV OUT_DIR
@@ -171,6 +171,9 @@ for pos in POS:
             healthy_games = past.loc[past[f"q{h}"] == 1, f"g{h}"].mean()
             partial_games = past.loc[past[f"q{h}"] == 0, f"g{h}"].mean()
             expected_games = qpred * healthy_games + (1 - qpred) * partial_games
+            # Direct games challenger (includes zero and partial seasons).
+            gm_model = HistGradientBoostingRegressor(**reg_kw).fit(past[FEATS], past[f"g{h}"], sample_weight=fw)
+            direct_games = np.clip(gm_model.predict(b[FEATS]), 0, REST if h == 0 else 17)
             r = REPLACEMENT[s][pos]
             sd_fold = max(0.5, sd_fold)
             z = (pred - r) / sd_fold
@@ -179,9 +182,19 @@ for pos in POS:
             actual = b[f"g{h}"] * (b[f"actual_ppg{h}"] - r).clip(lower=0)
             baseline = b.e_ppg.combine_first(b.p1_ppg).fillna(0)
             baseline_value = (baseline - r).clip(lower=0) * expected_games
+            target = past[f"g{h}"] * (past[f"actual_ppg{h}"] - r).clip(lower=0)
+            dm = HistGradientBoostingRegressor(**reg_kw).fit(past[FEATS], target, sample_weight=fw)
+            direct_value = np.maximum(0, dm.predict(b[FEATS]))
+            option = sd_fold * norm.pdf(z) + (pred - r) * norm.cdf(z)
+            old_formula = qpred * healthy_games * option
             VALUE_ROWS.append(pd.DataFrame({"pos": pos, "h": h, "season": s, "player_id": b.player_id,
                                            "pred": pv, "actual": actual, "baseline": baseline_value,
-                                           "games_pred": expected_games, "games_actual": b[f"g{h}"]}))
+                                           "games_pred": expected_games, "games_actual": b[f"g{h}"],
+                                           "age": b.age, "early_games": b.e_games, "early_ppg": b.e_ppg,
+                                           "prior_games": b.p1_games, "q_pred": qpred, "q_actual": b[f"q{h}"],
+                                           "direct_games": direct_games, "direct_value": direct_value,
+                                           "old_formula": old_formula, "central": expected_games * central,
+                                           "full_upside": expected_games * option}))
         tested = healthy[calibrated[healthy.index].notna()]
         yv = tested[f"y{h}"]
         op = oof[tested.index]

@@ -38,10 +38,10 @@ def train(rows_path, out):
     R = pd.read_parquet(rows_path)
     R["pos_c"] = R.pos.map(POSC)
     D = R[(R.played == 1) & R.pts.notna()].copy()
-    # held-out predictions, 2018-2025, for the corrections
+    # Chronological held-out predictions, 2018-2025, for the corrections.
     oos = []
     for s in range(2018, 2026):
-        m = HistGradientBoostingRegressor(**KW).fit(D[D.season != s][FEATS], D[D.season != s].pts)
+        m = HistGradientBoostingRegressor(**KW).fit(D[D.season < s][FEATS], D[D.season < s].pts)
         oos.append(pd.Series(m.predict(D[D.season == s][FEATS]), index=D[D.season == s].index))
     D["oos"] = pd.concat(oos)
     E = D[D.oos.notna() & (D.oos >= 3)]

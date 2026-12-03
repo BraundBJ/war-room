@@ -52,6 +52,9 @@ jobs:
               assert all(0<=g<=17 for g in p['eg']),p['n']
           b=pd.read_csv('work/stats/proj/valuation_backtest.csv')
           assert len(b)==16 and b['n'].min()>0
+          audit=json.load(open('work/stats/proj/valuation_validation.json'))
+          assert audit['holdout_rows']>0 and audit['matched_rows']>0
+          print(json.dumps(audit,indent=2))
           print(b.to_string(index=False))
           PY
       - uses: actions/upload-artifact@v4
@@ -63,3 +66,6 @@ jobs:
             work/site/data.json
             work/stats/proj/valuation_backtest.csv
             work/stats/proj/projection_cv.csv
+            work/stats/proj/valuation_validation.json
+            work/stats/proj/valuation_validation.csv
+            work/stats/proj/valuation_oof.parquet

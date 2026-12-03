@@ -215,7 +215,7 @@ for label, df in parts.items():
     out.append(f)
 T = pd.concat([meta] + out, axis=1).copy().reset_index()
 # Actual outcomes include injury-shortened games; they still produced fantasy points.
-for label, frame in (("actual_full", W_all), ("actual_late", W_all[(W_all.week > EARLY_LAST) & (W_all.week <= LAST_WEEK)])):
+for label, frame in (("actual_full", W_all[W_all.week <= LAST_WEEK]), ("actual_late", W_all[(W_all.week > EARLY_LAST) & (W_all.week <= LAST_WEEK)])):
     actual = frame.groupby(["player_id", "season"]).agg(games=("week", "nunique"), pts=("pts", "sum"))
     actual["ppg"] = actual.pts / actual.games
     T = T.join(actual[["games", "ppg"]].add_prefix(label + "_"), on=["player_id", "season"])
