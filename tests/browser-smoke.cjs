@@ -5,11 +5,11 @@ const assert = require('node:assert/strict');
  const failures=[];
  for(const viewport of [{width:1440,height:900},{width:393,height:852}]){
   const page=await browser.newPage({viewport});
-  page.on('pageerror',e=>failures.push(e.message));
+  page.on('pageerror',e=>{failures.push(e.message);console.error('PAGE ERROR',e.stack)}); page.on('console',m=>{if(m.type()==='error')console.error('BROWSER',m.text())});
   // Verify the self-contained default league without relying on a network request.
   await page.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:')?r.continue():r.abort());
-  await page.goto('http://127.0.0.1:8765/index.html#trade');
-  await page.waitForFunction(()=>typeof L!=='undefined'&&L&&L.teams.length===12,{},{timeout:120000});
+  const response=await page.goto('http://127.0.0.1:8765/index.html#trade'); assert.equal(response.status(),200); console.log('page title',await page.title());
+  await page.waitForFunction(()=>typeof L!=='undefined'&&L&&L.teams.length===12,{},{timeout:30000}).catch(async e=>{console.error('startup',await page.evaluate(()=>({title:document.title,body:document.body.innerText.slice(0,500),data:!!document.getElementById('data'),league:typeof L==='undefined'?'undefined':L?.teams?.length})));throw e});
   await page.waitForSelector('#verdicts .verdict',{timeout:120000});
   const checks=await page.evaluate(()=>{
    const mine=M.me,others=L.teams.filter(t=>t.name!==mine).map(t=>t.name);

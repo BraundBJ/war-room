@@ -23,5 +23,9 @@ jobs:
       - run: npm install --no-save playwright && npx playwright install --with-deps chromium
       - name: Test real rendered site on desktop and mobile
         run: |
-          python3 -m http.server 8765 --bind 127.0.0.1 --directory preview/public >/tmp/qa-http.log 2>&1 &
+          find preview -name index.html -print
+          SITE=$(dirname "$(find preview -name index.html -print -quit)")
+          test -f "$SITE/index.html"
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory "$SITE" >/tmp/qa-http.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/index.html -o /dev/null && break; sleep 1; done
           node tests/browser-smoke.cjs
