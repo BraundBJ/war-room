@@ -3,12 +3,16 @@ const assert = require('node:assert/strict');
 (async()=>{
  const browser=await chromium.launch({headless:true});
  const failures=[];
+ const live=process.env.WAR_ROOM_LIVE_URL;
+ const base=live||'http://127.0.0.1:8765/index.html';
  for(const viewport of [{width:1440,height:900},{width:393,height:852}]){
   const page=await browser.newPage({viewport});
   page.on('pageerror',e=>{failures.push(e.message);console.error('PAGE ERROR',e.stack)}); page.on('console',m=>{if(m.type()==='error')console.error('BROWSER',m.text())});
-  // Verify the self-contained default league without relying on a network request.
-  await page.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:')?r.continue():r.abort());
-  const response=await page.goto('http://127.0.0.1:8765/index.html#trade'); assert.equal(response.status(),200); console.log('page title',await page.title());
+  const net=[];
+  page.on('requestfailed',r=>{const u=new URL(r.url());net.push({host:u.hostname,resource:r.resourceType(),status:r.failure()?.errorText});});
+  page.on('response',r=>{const u=new URL(r.url());if(r.status()>=400||/history\.json$|track\.json$/.test(u.pathname))net.push({host:u.hostname,resource:u.hostname==='braundbj.github.io'?u.pathname.split('/').at(-1):r.request().resourceType(),status:r.status()});});
+  if(!live) await page.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:')?r.continue():r.abort());
+  const response=await page.goto(base+'#trade'); assert.equal(response.status(),200); console.log('page title',await page.title());
   await page.waitForFunction(()=>document.querySelectorAll('#tA option').length===12);
   await page.waitForSelector('#verdicts .verdict',{timeout:120000});
   assert.equal(await page.locator('#tradeGuardrail').isChecked(),true);
@@ -40,6 +44,12 @@ const assert = require('node:assert/strict');
   await page.evaluate(()=>location.hash='method'); await page.locator('#tradeGuardrail').uncheck(); await page.evaluate(()=>location.hash='trade'); await page.locator('#verdicts').waitFor({state:'visible'});
   await page.reload();await page.waitForFunction(()=>document.querySelectorAll('#tA option').length===12);
   assert.equal(await page.locator('#tradeGuardrail').isChecked(),false);
+  if(live){
+   await page.waitForLoadState('networkidle',{timeout:15000}).catch(()=>{});
+   for(const asset of ['history.json','track.json']){const r=await page.request.get(new URL(asset,base).href); assert.equal(r.status(),200,asset+' must be present in production'); const j=await r.json(); assert.ok(j&&typeof j==='object',asset+' must be JSON');}
+   console.log('Live network diagnostics',JSON.stringify(net));
+   assert.ok(!net.some(x=>x.host==='braundbj.github.io' && typeof x.status==='number' && x.status>=400),'Production first-party resource error');
+  }
   await page.close();
   console.log('passed',viewport);
  }
