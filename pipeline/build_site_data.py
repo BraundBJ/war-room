@@ -184,7 +184,7 @@ raw = {"league": {"league_id": LID, "name": _lg.get("name"), "total_rosters": _l
        "users": [{"user_id": u["user_id"], "display_name": u.get("display_name"), "metadata": {"team_name": (u.get("metadata") or {}).get("team_name")}}
                  for u in json.load(open(f"{LG}/league_{LID}_users.json"))],
        "rosters": [{"roster_id": r["roster_id"], "owner_id": r.get("owner_id"), "players": r.get("players") or [], "taxi": r.get("taxi") or [],
-                    "settings": {k: (r.get("settings") or {}).get(k) for k in ("wins", "losses", "ties", "fpts", "fpts_decimal", "division")}}
+                    "settings": {k: (r.get("settings") or {}).get(k) for k in ("wins", "losses", "ties", "fpts", "fpts_decimal", "ppts", "ppts_decimal", "division")}}
                    for r in json.load(open(f"{LG}/league_{LID}_rosters.json"))],
        "traded_picks": json.load(open(f"{LG}/league_{LID}_traded_picks.json")),
        "matchups": _mu}

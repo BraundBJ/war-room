@@ -401,7 +401,7 @@ body.compact .tw td { font-size: 12.5px; }
       <h3>Picks</h3>
       <p>Each slot's value is the average lineup value that players taken there produced in their first three seasons, scored in this league's format. Slots that rest on few distinct players, like 1.01, are pulled toward a smooth curve across all slots, so a few great or terrible classes don't set the price. Picks add their value directly in trades rather than through the lineup simulation.</p>
       <h3>Season simulator</h3>
-      <p>The rest of the regular season is played 6,000 times on the league's real schedule from Sleeper. Each team's weekly score is its projected lineup (the same week-by-week simulation as everything else), nudged a quarter of the way toward how it has actually scored, plus team-level uncertainty and the league's own week-to-week spread. Ties in record break on points for. In CTESPN the three division winners and the next two best records make the playoffs and are seeded 1 to 5 by record; the sixth seed is the most points for among everyone else. The projected 2027 rookie draft order is the reverse of the final regular-season standings, so it doesn't account for playoff results or lotteries.</p>
+      <p>The rest of the regular season is played 6,000 times on the league's real schedule from Sleeper. Each team's weekly score is its projected lineup (the same week-by-week simulation as everything else), nudged a quarter of the way toward how it has actually scored, plus team-level uncertainty and the league's own week-to-week spread. Ties in record break on points for. In CTESPN the three division winners and the next two best records make the playoffs and are seeded 1 to 5 by record; the sixth seed is the most points for among everyone else. The projected 2027 rookie draft order puts the non-playoff teams first by max points for (best possible lineup every week), lowest picks first, then the playoff teams in reverse seed order. It doesn't account for playoff results.</p>
       <h3>Team rankings</h3>
       <p>Now value adds up contender values of each roster's players and picks. Future value adds up rebuilder values of players and picks, so draft capital counts toward a team's future; Future w/o picks leaves picks out. The raw totals can't be compared with each other: each scale tops out at 10,000 separately, and picks are worth far more to rebuilders, so every team's future total runs higher. The now and future indexes put each team against the league average (100), and Direction is future index minus now index: positive teams are built for later, negative teams for now.</p>
       <h3>Trends</h3>
@@ -598,6 +598,7 @@ function buildTeams(raw) {
     const u = users.get(r.owner_id) || {}, s = r.settings || {};
     return {rid: r.roster_id, uid: r.owner_id, name: u.display_name || `Team ${r.roster_id}`, label: (u.metadata || {}).team_name || u.display_name || `Team ${r.roster_id}`,
       w: s.wins || 0, l: s.losses || 0, tie: s.ties || 0, pf: (s.fpts || 0) + (s.fpts_decimal || 0) / 100,
+      maxpf: (s.ppts || 0) + (s.ppts_decimal || 0) / 100,
       roster: (r.players || []).filter(id => byId.has(id)), taxi: (r.taxi || []).filter(id => byId.has(id)), div: s.division || null};
   });
   const seen = new Map();
@@ -643,25 +644,32 @@ function simulateSeason() {
   const sigma = res.length > 30 ? Math.sqrt(res.reduce((a, x) => a + x * x, 0) / res.length) : 25;
   const NS = future.length ? 6000 : 1, r = mulberry(crc32(L.id + '-season'));
   const rankP = L.teams.map(() => new Float64Array(n)), winsSum = new Float64Array(n), pfSum = new Float64Array(n);
-  const divW = new Float64Array(n), pfW = new Float64Array(n);
+  const divW = new Float64Array(n), pfW = new Float64Array(n), slotC = L.teams.map(() => new Float64Array(n));
+  // max PF: actual max PF so far, plus each simulated week's score plus the team's usual bench gap (max PF minus PF per game)
+  const gap = L.teams.map(t => played && t.maxpf > t.pf ? (t.maxpf - t.pf) / played : 0), mpf = new Float64Array(n);
   const wins = new Float64Array(n), pf = new Float64Array(n), off = new Float64Array(n), ord_ = [...Array(n).keys()];
   for (let s = 0; s < NS; s++) {
-    for (let i = 0; i < n; i++) { const t = L.teams[i]; wins[i] = t.w + t.tie / 2; pf[i] = t.pf; off[i] = future.length ? gauss(r) * 6 : 0; }
+    for (let i = 0; i < n; i++) { const t = L.teams[i]; wins[i] = t.w + t.tie / 2; pf[i] = t.pf; mpf[i] = t.maxpf || t.pf; off[i] = future.length ? gauss(r) * 6 : 0; }
     for (const wk of future) for (const [a, b] of wk) {
       const sa = mean[a] + off[a] + gauss(r) * sigma, sb = mean[b] + off[b] + gauss(r) * sigma;
-      pf[a] += sa; pf[b] += sb; if (sa > sb) wins[a]++; else wins[b]++;
+      pf[a] += sa; pf[b] += sb; mpf[a] += sa + gap[a]; mpf[b] += sb + gap[b]; if (sa > sb) wins[a]++; else wins[b]++;
     }
     const seeds = seedOrder(wins, pf, ord_);
     seeds.forEach((i, k) => { rankP[i][k]++; winsSum[i] += wins[i]; pfSum[i] += pf[i]; });
     if (L.divs) seeds.slice(0, L.divs.length).forEach(i => divW[i]++);
     if (L.pfSpot && L.divs) pfW[seeds[L.playoffTeams - 1]]++;
+    // rookie draft: non-playoff teams by max PF (lowest picks first) where the league uses it, else worst record first;
+    // playoff teams follow in reverse seed order
+    const out = seeds.slice(L.playoffTeams), inn = seeds.slice(0, L.playoffTeams);
+    const draft = (L.draftMaxPF ? out.slice().sort((x, y) => mpf[x] - mpf[y]) : out.slice().reverse()).concat(inn.slice().reverse());
+    draft.forEach((i, k) => slotC[i][k]++);
   }
   const games = played + future.length;
   L.teams.forEach((t, i) => {
     const rp = Array.from(rankP[i], x => x / NS);
     t.sim = {rankP: rp, expW: winsSum[i] / NS, expL: games - winsSum[i] / NS, expPF: pfSum[i] / NS,
       pPO: rp.slice(0, L.playoffTeams).reduce((a, b) => a + b, 0), p1: rp[0], expRank: rp.reduce((a, p, k) => a + p * (k + 1), 0),
-      slotP: rp.slice().reverse(),   // rookie draft: worst record picks first
+      slotP: Array.from(slotC[i], x => x / NS),
       pDiv: divW[i] / NS, pPF: pfW[i] / NS};
   });
   L.simInfo = {weeksLeft: future.length, sigma, played, games};
@@ -863,7 +871,8 @@ function setLeague(raw, {isDefault = false, live = false, meUid = null} = {}) {
        playoffTeams: st.playoff_teams || 6, playoffStart: st.playoff_week_start || 15, rec: sc.rec ?? 1, teP: sc.bonus_rec_te || 0,
        divNames: lg.metadata || {},
        // CTESPN: division winners and the next two best records (seeded 1-5 by record), then the most points for among the rest
-       pfSpot: String(lg.league_id) === M.leagueId};
+       pfSpot: String(lg.league_id) === M.leagueId,
+       draftMaxPF: String(lg.league_id) === M.leagueId};   // CTESPN: non-playoff teams draft by max PF, lowest first
   // replacement: the default league keeps the weekly model's level; any other league uses its real waiver wire
   // (the best players nobody rosters), capped at the starter-based level
   if (isDefault) L.repl = M.repl;
@@ -1447,7 +1456,7 @@ function renderPicks() {
           meta: `${k.o !== k.orig ? `owned by ${esc(k.o)} · ` : ''}expected 1.${String(Math.round(k.exp)).padStart(2, '0')} · top 3 ${pct(k.slotP.slice(0, 3).reduce((a, b) => a + b, 0))}`, p: k.slotP, tip: esc(k.orig)})), n, k => k + 1, 'Chance (%) of each first-round pick, 1.01 to 1.' + String(n).padStart(2, '0')) :
       `<div class="tw"><table data-key="draftodds"><thead><tr><th>Original team</th><th class="l">Pick owner</th><th>Expected slot</th><th>Top 3</th>${Array.from({length: n}, (_, s) => `<th>1.${String(s + 1).padStart(2, '0')}</th>`).join('')}</tr></thead>
       <tbody>${firsts.map(k => `<tr>${teamCell(k.orig)}<td class="l">${esc(k.o)}${k.o !== k.orig ? ' <span class="chip">traded</span>' : ''}</td><td data-v="${k.exp}"><b>${k.exp.toFixed(1)}</b></td><td data-v="${k.slotP.slice(0, 3).reduce((a, b) => a + b, 0)}">${pct(k.slotP.slice(0, 3).reduce((a, b) => a + b, 0))}</td>${k.slotP.map((v, s) => heatTd(v, `${esc(k.orig)} at 1.${String(s + 1).padStart(2, '0')}: <b>${pct(v)}</b>`, v >= 0.005 ? pct(v) : '')).join('')}</tr>`).join('')}</tbody></table></div>`}
-      <div class="legend"><span>Projected order: ${firsts.map((k, i) => `${i + 1}. ${esc(k.orig)}${k.o !== k.orig ? ` (to ${esc(k.o)})` : ''}`).join(' · ')}</span><span>Order = reverse final regular-season standings</span></div></div>
+      <div class="legend"><span>Projected order: ${firsts.map((k, i) => `${i + 1}. ${esc(k.orig)}${k.o !== k.orig ? ` (to ${esc(k.o)})` : ''}`).join(' · ')}</span><span>${L.draftMaxPF ? 'Order = non-playoff teams by max PF (lowest first), then playoff teams by reverse seed' : 'Order = reverse final regular-season standings'}</span></div></div>
     <div class="grid2">
       <div class="panel"><h3>Pick capital by team</h3><div class="tw"><table data-key="pickcap"><thead><tr><th>Team</th><th>Picks</th><th>Firsts</th><th>Contender</th><th>Rebuilder</th><th>Market</th></tr></thead><tbody>${byTeam.map(r => `<tr>${teamCell(r.t.name)}<td>${r.n}</td><td>${r.firsts}</td><td>${f0(r.c)}</td><td><b>${f0(r.r)}</b></td><td>${f0(r.mv)}</td></tr>`).join('')}</tbody></table></div></div>
       <div class="panel"><h3>Value by slot, 2027 draft</h3>
