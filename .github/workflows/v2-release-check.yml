@@ -1,0 +1,82 @@
+name: War Room V2 release check (no deployment)
+on:
+  push:
+    branches: [war-room-v2-release]
+permissions:
+  contents: write
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/war-room-v2-release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install -r requirements.txt
+      - name: Verify frozen research and prepare position summaries
+        run: |
+          mkdir -p /tmp/rookie-study
+          git archive 586417ef57383caa739cf163bb684c21be183ecc rebuilt/combined | tar -x -C /tmp/rookie-study
+          (cd /tmp/rookie-study/rebuilt/combined && sha256sum -c SHA256SUMS)
+          python research/add_rookie_positions.py /tmp/rookie-study/rebuilt/combined
+      - name: Syntax checks
+        run: |
+          python -m compileall -q pipeline research
+          bash -n run.sh
+          python -c "import re,pathlib; s=pathlib.Path('site/page.src.html').read_text(); pathlib.Path('/tmp/war-room.js').write_text(re.findall(r'<script>(.*?)</script>',s,re.S)[-1])"
+          node --check /tmp/war-room.js
+      - uses: actions/cache/restore@v4
+        with:
+          path: work/stats/raw
+          key: nfl-raw-v1
+      - name: Full integrated rebuild
+        env:
+          MODE: full
+          WR_ROOT: ${{ github.workspace }}/work
+        run: ./run.sh
+      - name: Check integrated data
+        run: |
+          python - <<'PY'
+          import json,math,pandas as pd
+          d=json.load(open('work/site/data.json'))
+          assert d['meta']['modelVersion']=='valuation-v3'
+          assert len(d['teams'])==12 and len(d['players'])>300 and len(d['slots'])==36
+          assert max(max(p['c'],p['rb']) for p in d['players'])==10000
+          assert all(math.isfinite(p[k]) and p[k]>=0 for p in d['players'] for k in ('c','rb'))
+          s=d['studyV2']
+          assert s['matchedPicks']==23461 and s['drafts']==664 and len(s['slots'])==36 and len(s['positions'])>=8
+          assert all(0<=r[k]<=1 for r in s['slots'] for k in ['peak_hit','sustained_hit','sustained_star','bust_or_no_production'])
+          assert all(r['sustained_star']<=r['sustained_hit']+1e-9 for r in s['slots'])
+          assert sum(r['picks'] for r in s['positions'])==s['matchedPicks']
+          assert len(pd.read_csv('work/stats/proj/valuation_backtest.csv'))==16
+          print('Integrated data checks passed')
+          PY
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - name: Browser release checks
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory public >/tmp/qa-http.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/index.html -o /dev/null && break; sleep 1; done
+          node tests/browser-smoke.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: war-room-v2-preview
+          path: |
+            public/index.html
+            work/site/data.json
+            work/stats/proj/valuation_validation.json
+            work/stats/proj/valuation_validation.csv
+            data/rookie_study_v2.json
+      - name: Freeze the exact validated study data on release branch
+        run: |
+          git add data/rookie_study_v2.json
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Freeze validated position breakdown for V2 release"
+          git push origin HEAD:refs/heads/war-room-v2-release

@@ -1953,13 +1953,52 @@ function positionDetail(pos) {
       <div class="tw"><table><thead><tr><th>Rookie-year PPG</th><th>Players</th><th>Starter season in yrs 2-3</th></tr></thead><tbody>${y1.map(r => `<tr><td>${r.yr1_bin}</td><td>${r.players}</td><td><b>${Math.round(r.later_hit_pct)}%</b></td></tr>`).join('')}</tbody></table></div></div>` : ''}`;
 }
 
+let studyEdition = 'revised', studyRoundV2 = 'all', studyPosV2 = 'all';
+function studySwitch() {
+  return '<div class="hd"><h2>Rookie draft research</h2>'+seg('studyEdition',[['revised','Revised study'],['original','Original study']],studyEdition)+'</div>';
+}
+function bindStudySwitch(el) {
+  el.querySelectorAll('#studyEdition button').forEach(b=>b.onclick=()=>{studyEdition=b.dataset.v;renderStudy();});
+}
+function renderStudyV2(el) {
+  const s=D.studyV2, num=x=>Number(x).toLocaleString(), rate=x=>pc(x), slot=x=>Math.ceil(x/12)+'.'+String((x-1)%12+1).padStart(2,'0');
+  const rows=s.slots.filter(x=>studyRoundV2==='all'||Math.ceil(x.pick/12)===+studyRoundV2);
+  const interval=(x,key)=>rate(x[key])+' <span class="mut">('+rate(x[key+'_lo'])+'–'+rate(x[key+'_hi'])+')</span>';
+  const table=(heads,body)=>'<div class="tw"><table><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>';
+  const cells=xs=>'<tr>'+xs.map((x,i)=>'<td'+(i===0?' class="l"':'')+'>'+x+'</td>').join('')+'</tr>';
+  const metricRow=x=>[rate(x.peak_hit),rate(x.sustained_hit),rate(x.sustained_star),rate(x.bust_or_no_production),f1(x.cum_vor3)];
+  const posRows=(s.positions||[]).filter(x=>studyPosV2==='all'||x.pos===studyPosV2);
+  el.innerHTML=studySwitch()+
+    '<p class="lede">Reconstructed real Sleeper drafts, 12-team dynasty, 1QB, full PPR, no TE premium. Equal weighting by draft class; '+s.classes.join(', ')+'. These are historical descriptions, not precise future probabilities.</p>'+
+    '<div class="stats">'+[['Matched picks',num(s.matchedPicks)],['Qualifying drafts',num(s.drafts)],['League chains',num(s.leagueChains)],['Mature classes',s.classes.length]].map(([k,v])=>'<div class="stat"><div class="k">'+k+'</div><div class="v">'+v+'</div></div>').join('')+'</div>'+
+    '<div class="panel"><h3>Peak versus sustained outcomes</h3>'+table(['Draft range','Peak hit','Sustained hit','Sustained star','Bust / no production','3-year VOR'],s.bands.map(x=>cells([slot(x.lo)+'–'+slot(x.hi),...metricRow(x)])).join(''))+'<p class="lede">VOR = actual fantasy points above an annual theoretical replacement starter, including short seasons. It is not the 0–10,000 trade-value scale.</p></div>'+
+    '<div class="panel"><h3>Outcome definitions</h3>'+table(['Measure','Definition'],[
+      ['Peak hit','At least one 8+ game season ranked top 24 RB/WR or top 12 QB/TE by PPG.'],
+      ['Elite','At least two elite total-points seasons (top 12 RB/WR, top 6 QB/TE).'],
+      ['Sustained star','At least one elite season and two starter seasons, including elite players.'],
+      ['Sustained hit','At least two starter seasons by total fantasy points, including stars.'],
+      ['One-year hit','Exactly one starter season.'],
+      ['Depth','Some surplus production without a starter season.'],
+      ['Bust / no production','No positive cumulative VOR or no games recorded.']
+    ].map(cells).join(''))+'<p class="lede">Sustained starter/elite seasons require at least eight games. Metrics overlap by design: stars are included in sustained hits.</p></div>'+
+    '<div class="panel"><div class="hd"><h3>Slot-by-slot results</h3>'+seg('studyRoundV2',[['all','All'],['1','Round 1'],['2','Round 2'],['3','Round 3']],studyRoundV2)+'</div>'+table(['Slot','Peak hit (95% interval)','Sustained hit (95% interval)','Sustained star','Bust / no prod.','3-year VOR','Picks','Effective players'],rows.map(x=>cells([slot(x.pick),interval(x,'peak_hit'),interval(x,'sustained_hit'),rate(x.sustained_star),rate(x.bust_or_no_production),f1(x.cum_vor3),num(x.n),f1(x.eff)])).join(''))+'<p class="lede">Intervals resample just the observed draft classes; five classes are a small sample. Effective player counts reflect repeated selections, not independent careers.</p></div>'+
+    (posRows.length?'<div class="panel"><div class="hd"><h3>Position breakdown by round</h3>'+seg('studyPosV2',[['all','All'],['QB','QB'],['RB','RB'],['WR','WR'],['TE','TE']],studyPosV2)+'</div>'+table(['Round / position','Peak hit','Sustained hit','Sustained star','Bust / no prod.','3-year VOR','Classes','Picks'],posRows.map(x=>cells(['R'+x.round+' '+x.pos,...metricRow(x),x.classes,num(x.picks)])).join(''))+'<p class="lede">Equal weight among classes with observations for the selected position and round. Thin subgroups should be interpreted cautiously.</p></div>':'')+
+    '<div class="panel"><h3>Career years 1–5</h3>'+table(['Slot','Year 1 VOR','Year 2','Year 3','Year 4 / year 3','Year 5 / year 3','Mature 5-year classes'],rows.map(x=>{const r=s.retention.find(y=>y.pick===x.pick);return cells([slot(x.pick),f1(x.vor1),f1(x.vor2),f1(x.vor3),rate(r?.ratio4),rate(r?.ratio5),r?.classes??'—']);}).join(''))+'<p class="lede">Retention ratios use the same fully observed three-class cohort (2019–2021) in numerator and denominator. Ratios can exceed 100% and are not survival probabilities.</p></div>'+
+    '<div class="panel"><h3>Chronological prediction tests</h3>'+table(['Career year','Test classes','Round baseline MAE','Individual-slot MAE','50/50 blend MAE'],s.validation.map(x=>cells([x.career_year,x.test_classes.join(', '),f1(x.round_baseline_mae),f1(x.iso_mae),f1(x.blend50_mae)])).join(''))+'<p class="lede">Training outcomes were complete before the test draft. Career years four and five have insufficient holdouts. Lower error is better; these are exploratory production forecasts, not market-return validation.</p></div>'+
+    '<div class="panel"><h3>Data coverage</h3>'+table(['Class','Accepted drafts','Known rookie picks','Unmapped picks','Known veterans'],s.coverage.map(x=>cells([x.year,num(x.accepted_drafts),num(x.known_rookies),num(x.unmapped_rows),num(x.known_nonrookies)])).join(''))+'<p class="lede">Snowball sampling is not random; unmatched picks are not classified as busts. Later classes contribute only completed career years to validation. The original study and existing pick-price curve remain available; revised production research is not substituted into trade values before comparable replacement-level and long-horizon validation.</p><p><a href="https://github.com/BraundBJ/war-room/tree/rookie-combined-validation/rebuilt/combined">Archived research</a> · <a href="https://github.com/BraundBJ/war-room/tree/rookie-year-validation/rebuilt/year_validation">Career-year tests</a></p></div>';
+  bindStudySwitch(el);
+  el.querySelectorAll('#studyRoundV2 button').forEach(b=>b.onclick=()=>{studyRoundV2=b.dataset.v;renderStudy();});
+  el.querySelectorAll('#studyPosV2 button').forEach(b=>b.onclick=()=>{studyPosV2=b.dataset.v;renderStudy();});
+}
 function renderStudy() {
+  const root=document.getElementById('v-study');
+  if(D.studyV2 && studyEdition==='revised'){renderStudyV2(root);return;}
   const el = document.getElementById('v-study'), hl = ST.headline;
   const rSel = sState.round === 'all' ? ST.slots : ST.slots.filter(s => s.slot.startsWith(sState.round + '.'));
   const ppgKey = sState.ppgYear;
   const ppgRows = rSel.map(s => ({label: s.slot, v: ppgKey === 0 ? s.ppg3 : s.ppg[ppgKey - 1], extra: s.med != null ? `Median PPG, years 1-3: <b>${s.med.toFixed(1)}</b> <span class="k">every game, never played = 0</span>` : ''}));
-  el.innerHTML = `
-    <div><h2>Rookie draft study</h2><p class="lede">What each slot of a 12-team, 1QB, full PPR, straight 3-round rookie draft has actually returned. ${hl.picks.toLocaleString()} picks from ${hl.drafts.toLocaleString()} Sleeper rookie drafts in ${hl.leagues.toLocaleString()} leagues, ${hl.classes} classes, ${hl.players} distinct players, graded on each player's best season in his first three. Intervals resample players, not leagues, since thousands of leagues taking the same rookie are one outcome.</p></div>
+  el.innerHTML = `${D.studyV2 ? studySwitch() : ""}
+    <div><h2>Original rookie draft study</h2><p class="lede">What each slot of a 12-team, 1QB, full PPR, straight 3-round rookie draft has actually returned. ${hl.picks.toLocaleString()} picks from ${hl.drafts.toLocaleString()} Sleeper rookie drafts in ${hl.leagues.toLocaleString()} leagues, ${hl.classes} classes, ${hl.players} distinct players, graded on each player's best season in his first three. Intervals resample players, not leagues, since thousands of leagues taking the same rookie are one outcome.</p></div>
     <div class="grid2 wide-r">
     <div class="panel"><h3>Criteria</h3>
       <div class="tw"><table class="tiers"><tbody>
@@ -2020,7 +2059,7 @@ function renderStudy() {
           return `<tr><td><b>Round ${r}</b></td><td>${f(ST.rounds)}</td><td>${f(ST.snake)}</td><td>${eraRow('2017')}</td><td>${eraRow('2020')}</td><td>${f(ST.c2024)}</td></tr>`; }).join('')}</tbody></table></div>
         <p class="lede">Coverage: ${ST.coverage.rookie_drafts_used.toLocaleString()} rookie drafts used (${ST.coverage.linear_drafts.toLocaleString()} straight, ${ST.coverage.snake_drafts.toLocaleString()} snake), ${ST.coverage.drafts_dropped_not_rookie_draft} non-rookie drafts dropped. Scoring is Sleeper default full PPR, no TE premium; a season counts with 8+ games, so short seasons do not qualify. Players with no qualifying season are separate from Bust but still count against the hit rate.</p></div></div>`;
   const bind = (id, key, num) => el.querySelectorAll(`#${id} button`).forEach(b => b.addEventListener('click', () => { sState[key] = num ? +b.dataset.v : b.dataset.v; renderStudy(); }));
-  bind('sRound', 'round'); bind('sYear', 'ppgYear', true); bind('sPos', 'pos');
+  bind('sRound', 'round'); bind('sYear', 'ppgYear', true); bind('sPos', 'pos'); bindStudySwitch(el);
 }
 
 // ---------- value history (history.json, packed daily from the history branch; default league only) ----------

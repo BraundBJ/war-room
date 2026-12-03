@@ -209,6 +209,7 @@ data = {
     "players": players, "teams": teams, "trades": log, "picks": pick_list, "slots": slot_rows,
     # rookie slot study (rookie/scripts/build_study_site.py) for the Draft study tab
     "study": json.load(open(ROOT + "/rookie/results/site_study.json")),
+    "studyV2": json.load(open(ROOT + "/rookie/results/rookie_study_v2.json")),
     "raw": raw, "market": market,
     # next week's projections (week_proj.py): sleeper id -> projection if he plays, play chance, expected, floor, ceiling
     "week": json.load(open(ROOT + "/stats/proj/week_proj.json")) if os.path.exists(ROOT + "/stats/proj/week_proj.json") else None,
