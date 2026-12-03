@@ -1,0 +1,5 @@
+run=47039914724
+commit=f233310961c3a2e19ecbd19ebd715da22dd9df75
+seeds=rebuilt/historical_seeds.csv
+rate=120
+target=8000
