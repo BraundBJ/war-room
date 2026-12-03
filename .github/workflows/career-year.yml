@@ -1,0 +1,28 @@
+name: Career-year rookie validation (no deployment)
+on:
+  push:
+    branches: [rookie-year-validation]
+    paths: ['rebuilt/validate_career_years.py', '.github/workflows/career-year.yml']
+permissions:
+  contents: write
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pandas numpy scikit-learn
+      - run: |
+          (cd rebuilt/combined && sha256sum -c SHA256SUMS)
+          python rebuilt/validate_career_years.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: career-year-validation
+          path: rebuilt/year_validation
+      - run: |
+          git add rebuilt/year_validation
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Archive career-year chronological tests and mapping sensitivity"
+          git push origin HEAD:refs/heads/rookie-year-validation
