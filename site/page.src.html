@@ -425,7 +425,6 @@ body.compact .tw td { font-size: 12.5px; }
       <h3>Value history</h3>
       <p>Every player's and pick's contender, rebuilder and market values are saved once a day, starting November 15, 2026. A player shows Buy low when his market value fell 12% or more over four weeks while ours held at least 10 points better, and Sell high for the reverse. Flags start once two weeks of history exist.</p>
       <p class="mut" id="mBuilt"></p>
-      <label class="fl" style="margin-top:14px"><input type="checkbox" id="handicap"> 10% handicap on my trades</label>
     </div>
   </section>
 </main>
@@ -481,7 +480,6 @@ const Phi = z => 0.5 * (1 + erf(z / Math.SQRT2)), phi = z => Math.exp(-z * z / 2
 
 // ---------- league state ----------
 let L = null, ME = null, TEAMVIEW = null;
-let HANDICAP = store.get('wr_handicap') !== 'off';   // Brady's trade handicap, on unless switched off in How it works
 const FLEX_TYPES = {REC_FLEX: ['WR', 'TE'], WRRB_FLEX: ['WR', 'RB'], FLEX: ['RB', 'WR', 'TE'], SUPER_FLEX: ['QB', 'RB', 'WR', 'TE']};
 function lineupDef(rp) {
   const fixed = {QB: 0, RB: 0, WR: 0, TE: 0}, flex = [];
@@ -1179,11 +1177,7 @@ function evalSide(name, out, inn) {
   const d = after.map((x, h) => x - base[h]);
   const lose = base.map((x, h) => x - without[h]), gain = withIn.map((x, h) => x - base[h]);
   const kv = (ks, mode) => ks.reduce((a, k) => a + pickVal(k, mode), 0);
-  // Brady's own handicap (his request, Dec 2): in CTESPN, trades involving his team score 10 points worse for him
-  // on both scales (net cut by 10% of the larger side), so a deal has to clearly beat even before he takes it.
-  const cautious = HANDICAP && L.draftMaxPF && name === M.me ? 0.10 : 0;
-  const score = mode => { const Lo = weigh(lose, mode) + kv(outK, mode), G = weigh(gain, mode) + kv(inK, mode);
-    const net = weigh(d, mode) + kv(inK, mode) - kv(outK, mode) - cautious * Math.max(Lo, G, 1);
+  const score = mode => { const net = weigh(d, mode) + kv(inK, mode) - kv(outK, mode), Lo = weigh(lose, mode) + kv(outK, mode), G = weigh(gain, mode) + kv(inK, mode);
     return {net, L: Lo, G, s: clampS(100 * net / Math.max(Lo, G, 1))}; };
   const sc = score('contender'), sr = score('rebuilder');
   return {t, d, c: sc.net, r: sr.net, sc: sc.s, sr: sr.s, mine: t.mode === 'contender' ? sc.net : sr.net,
@@ -1341,9 +1335,6 @@ function renderFinder() {
   }));
 }
 document.getElementById('fGo').addEventListener('click', findTrades);
-{ const hc = document.getElementById('handicap'); hc.checked = HANDICAP;
-  hc.addEventListener('change', () => { HANDICAP = hc.checked; store.set('wr_handicap', HANDICAP ? 'on' : 'off'); fResults = null;
-    if (tradeReady) renderVerdicts(); }); }
 ['fGmin', 'fGmax'].forEach(id => document.getElementById(id).addEventListener('input', renderFinder));
 
 // ---------- raw-value calculator: any players or picks, no team or lineup ----------
