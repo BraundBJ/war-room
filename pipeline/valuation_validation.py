@@ -53,7 +53,7 @@ for h, frame in v.groupby("h"):
 # Match all horizons on the same origin/player, not on different samples.
 wide=v[v.h.between(1,3)].pivot(index=["pos","season","player_id"],columns="h",values=["actual",*methods]).dropna()
 multi=[]
-for name,w in [("contender",[.5,.25,.1]),("rebuilder",[.8,1.,.8])]:
+for name,w in [("contender",[.5,.25,.1]),("rebuilder",[.3,.8,1.])]:
     g=pd.DataFrame({m:wide[m].mul(w,axis=1).sum(axis=1) for m in ["actual",*methods]})
     for m in methods:
         multi.append(dict(profile=name,method=m,n=len(g),mae=float((g[m]-g.actual).abs().mean()),
