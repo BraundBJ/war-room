@@ -1,0 +1,1 @@
+869ae43 2026-10-29 Projection calibration v2: top-tier slope and short-sample term, half strength

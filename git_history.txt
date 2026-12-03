@@ -1,0 +1,230 @@
+=== origin/main
+7f75469 2026-12-02 23:16:17 -0500 BraundBJ | Add optional personal conservative trade guardrail
+085b798 2026-12-02 23:12:34 -0500 Claude | Revert max PF draft order
+91e4367 2026-12-02 23:07:31 -0500 Claude | Revert trade handicap on Brady's own trades
+9cb7c84 2026-12-02 22:54:13 -0500 Claude | Trade handicap on Brady's own trades, with an off switch
+5a4c0de 2026-12-02 22:42:11 -0500 Claude | 2027 draft order: non-playoff teams by max PF, lowest first
+ddacc55 2026-12-01 21:30:58 -0500 Claude | Handle players with no birthdate in extend_horizons
+7b0895e 2026-11-24 22:47:56 -0500 Claude | Ignore injuries in rest-of-2026 value unless on IR/PUP
+bb0b2e1 2026-11-17 06:40:31 -0500 Claude | Playoff availability calibration: median of healthy starters only (backup QBs were inflating it)
+16010c5 2026-11-17 06:36:28 -0500 Claude | Projection tracker: save each week's last pre-game projections, backfill 2026 weeks 1-10 out of sample, score against actual points and Sleeper's projections; panel on This week
+9cc7ac8 2026-11-17 06:27:28 -0500 Claude | Playoff lineup: simulate each week with availability draws and bench substitution instead of discounting starters
+82da827 2026-11-17 06:25:19 -0500 Claude | League table: future value without picks, now/future index vs league average, direction; team card
+7355917 2026-11-17 06:18:19 -0500 Claude | Playoff PPG column shows PPG if he plays; expected points move to the hover
+9bf2176 2026-11-17 06:15:24 -0500 Claude | Playoff PPG: calibrate availability to the historical weeks 15-17 play rate of healthy starters (86%)
+6fdd1f4 2026-11-15 10:42:06 -0500 Claude | Seed the five record/division qualifiers 1-5 by record; seed 6 stays the points-for spot
+3b2bd4c 2026-11-15 09:28:35 -0500 Claude | Sell-by dates, small-sample tag, trade grades, value history charts and buy-low/sell-high flags; floor young players' year-to-year healthy chance
+c6e0741 2026-11-15 09:13:34 -0500 Claude | Team playoff lineup, contention window, daily value snapshots on the history branch
+efc4df0 2026-11-15 09:04:48 -0500 Claude | Playoff odds follow league rules (division winners, next two records, points-for spot); projected playoff PPG for weeks 15-17
+ae8bd7f 2026-11-11 12:39:51 -0500 Claude | Weekly projection model and This week tab
+6ded8fc 2026-11-11 12:36:16 -0500 BraundBJ | WIP: weekly projection model and This week tab
+3e2cb75 2026-11-11 12:23:59 -0500 Claude | Injury-aware values, twice-daily light refresh, raw-value calculator
+5bd66ef 2026-11-11 12:22:56 -0500 BraundBJ | WIP: injury-aware rest-of-season values, twice-daily light refresh, raw-value calculator
+a069362 2026-11-06 06:39:19 -0500 BraundBJ | Compact view: cards show 6 key fields (tap for more); long lists scroll in their own box
+086fc16 2026-11-04 22:11:11 -0500 BraundBJ | Phone layout for standings odds and draft order: one row per team with a shaded strip
+ff4de43 2026-11-04 22:08:57 -0500 BraundBJ | Compact view for phones
+71d9791 2026-10-29 22:24:10 -0400 BraundBJ | Trade finder: up to 200 deals and a gain range filter
+49ce80e 2026-10-29 22:21:32 -0400 BraundBJ | Trade finder: show every deal found (up to 60 simulated) in a scrolling list
+4c79cf3 2026-10-29 22:21:00 -0400 BraundBJ | Trade finder: dead-even market option (±3%)
+9c9817d 2026-10-29 22:15:30 -0400 BraundBJ | Trade finder judged by market value; collapsible top bar
+660529a 2026-10-29 22:11:52 -0400 BraundBJ | Collapsible top bar (remembers your choice)
+f26fe6f 2026-10-29 21:37:14 -0400 BraundBJ | Save out-of-sample projection forecasts for calibration checks
+28f408e 2026-10-29 21:35:25 -0400 BraundBJ | Trade finder and player rankings
+a3a2929 2026-10-29 21:18:37 -0400 BraundBJ | Pin the first column of every table while scrolling sideways
+cafbaa8 2026-10-29 21:12:59 -0400 BraundBJ | Draft study: median PPG per pick on chart hover (every game, never played = 0)
+6d7e04f 2026-10-29 21:07:16 -0400 BraundBJ | Draft study: count picks who never played 8 games as misses; show tier PPG lines
+9071d20 2026-10-29 21:05:46 -0400 BraundBJ | Show tier PPG lines and what drives pick values
+ca721c6 2026-10-29 20:47:07 -0400 BraundBJ | Any league, standings odds, market values, trends, sortable tables
+8bdf392 2026-10-29 14:34:12 -0400 BraundBJ | Rebuild on code changes too
+bb5490a 2026-10-29 14:16:05 -0400 BraundBJ | War Room: weekly auto-updating build
+
+=== origin/history
+0df0382 2026-12-03 04:24:01 +0000 github-actions[bot] | Value snapshot 2026-12-03
+653c13c 2026-12-03 04:07:08 +0000 github-actions[bot] | Value snapshot 2026-12-03
+07ba827 2026-12-03 03:55:51 +0000 github-actions[bot] | Value snapshot 2026-12-03
+c294fc9 2026-12-02 17:54:03 +0000 github-actions[bot] | Value snapshot 2026-12-02
+1a360c4 2026-12-02 12:02:09 +0000 github-actions[bot] | Value snapshot 2026-12-02
+d449cc7 2026-12-02 02:55:56 +0000 github-actions[bot] | Value snapshot 2026-12-02
+f081714 2026-12-01 11:14:50 +0000 github-actions[bot] | Value snapshot 2026-12-01
+f6bfc00 2026-12-01 04:14:03 +0000 github-actions[bot] | Value snapshot 2026-12-01
+da6b34d 2026-11-30 03:45:25 +0000 github-actions[bot] | Value snapshot 2026-11-30
+95acebc 2026-11-29 14:29:31 +0000 github-actions[bot] | Value snapshot 2026-11-29
+b9e0a20 2026-11-28 23:24:02 +0000 github-actions[bot] | Value snapshot 2026-11-28
+2c921aa 2026-11-28 14:29:43 +0000 github-actions[bot] | Value snapshot 2026-11-28
+6c94c10 2026-11-27 23:33:10 +0000 github-actions[bot] | Value snapshot 2026-11-27
+03df65a 2026-11-27 14:39:06 +0000 github-actions[bot] | Value snapshot 2026-11-27
+aaf0ce3 2026-11-26 23:35:38 +0000 github-actions[bot] | Value snapshot 2026-11-26
+cf4b741 2026-11-26 14:43:58 +0000 github-actions[bot] | Value snapshot 2026-11-26
+53849e6 2026-11-25 23:33:13 +0000 github-actions[bot] | Value snapshot 2026-11-25
+ca9cd4d 2026-11-25 14:48:16 +0000 github-actions[bot] | Value snapshot 2026-11-25
+5ef1da4 2026-11-25 04:11:40 +0000 github-actions[bot] | Value snapshot 2026-11-25
+43b9d08 2026-11-24 23:31:27 +0000 github-actions[bot] | Value snapshot 2026-11-24
+00f2c0d 2026-11-24 15:46:12 +0000 github-actions[bot] | Value snapshot 2026-11-24
+c555e09 2026-11-24 14:41:27 +0000 github-actions[bot] | Value snapshot 2026-11-24
+8a487a2 2026-11-23 23:34:21 +0000 github-actions[bot] | Value snapshot 2026-11-23
+5d57cb3 2026-11-23 14:44:49 +0000 github-actions[bot] | Value snapshot 2026-11-23
+bdbe303 2026-11-22 23:26:37 +0000 github-actions[bot] | Value snapshot 2026-11-22
+50679dc 2026-11-22 14:26:50 +0000 github-actions[bot] | Value snapshot 2026-11-22
+b63a4b0 2026-11-21 23:20:51 +0000 github-actions[bot] | Value snapshot 2026-11-21
+7e0c12b 2026-11-21 14:29:06 +0000 github-actions[bot] | Value snapshot 2026-11-21
+6f4386f 2026-11-20 23:30:03 +0000 github-actions[bot] | Value snapshot 2026-11-20
+7315813 2026-11-20 14:34:02 +0000 github-actions[bot] | Value snapshot 2026-11-20
+b7bcffa 2026-11-19 23:28:47 +0000 github-actions[bot] | Value snapshot 2026-11-19
+d1d2da0 2026-11-19 14:36:16 +0000 github-actions[bot] | Value snapshot 2026-11-19
+4b25073 2026-11-18 23:31:35 +0000 github-actions[bot] | Value snapshot 2026-11-18
+7e1d6f7 2026-11-18 14:32:43 +0000 github-actions[bot] | Value snapshot 2026-11-18
+f2fe663 2026-11-17 23:33:46 +0000 github-actions[bot] | Value snapshot 2026-11-17
+776e785 2026-11-17 15:22:58 +0000 github-actions[bot] | Value snapshot 2026-11-17
+ac38066 2026-11-17 14:37:57 +0000 github-actions[bot] | Value snapshot 2026-11-17
+4bf38d7 2026-11-17 12:17:18 +0000 github-actions[bot] | Value snapshot 2026-11-17
+38d2ac1 2026-11-17 12:03:46 +0000 github-actions[bot] | Value snapshot 2026-11-17
+1821af4 2026-11-17 11:39:15 +0000 github-actions[bot] | Value snapshot 2026-11-17
+671433b 2026-11-16 23:27:06 +0000 github-actions[bot] | Value snapshot 2026-11-16
+b6f88cd 2026-11-16 16:03:00 +0000 github-actions[bot] | Value snapshot 2026-11-16
+11fc1cc 2026-11-15 23:20:47 +0000 github-actions[bot] | Value snapshot 2026-11-15
+0093c30 2026-11-15 16:05:56 +0000 github-actions[bot] | Value snapshot 2026-11-15
+03148a4 2026-11-15 14:47:41 +0000 github-actions[bot] | Value snapshot 2026-11-15
+d3ae0e9 2026-11-15 14:26:07 +0000 github-actions[bot] | Value snapshot 2026-11-15
+7ab65ec 2026-11-15 09:12:21 -0500 Claude | Start value history
+
+=== origin/calibration-v2
+869ae43 2026-10-29 21:51:39 -0400 BraundBJ | Projection calibration v2: top-tier slope and short-sample term, half strength
+f26fe6f 2026-10-29 21:37:14 -0400 BraundBJ | Save out-of-sample projection forecasts for calibration checks
+28f408e 2026-10-29 21:35:25 -0400 BraundBJ | Trade finder and player rankings
+a3a2929 2026-10-29 21:18:37 -0400 BraundBJ | Pin the first column of every table while scrolling sideways
+cafbaa8 2026-10-29 21:12:59 -0400 BraundBJ | Draft study: median PPG per pick on chart hover (every game, never played = 0)
+6d7e04f 2026-10-29 21:07:16 -0400 BraundBJ | Draft study: count picks who never played 8 games as misses; show tier PPG lines
+9071d20 2026-10-29 21:05:46 -0400 BraundBJ | Show tier PPG lines and what drives pick values
+ca721c6 2026-10-29 20:47:07 -0400 BraundBJ | Any league, standings odds, market values, trends, sortable tables
+8bdf392 2026-10-29 14:34:12 -0400 BraundBJ | Rebuild on code changes too
+bb5490a 2026-10-29 14:16:05 -0400 BraundBJ | War Room: weekly auto-updating build
+
+=== origin/weekly-proj
+6ded8fc 2026-11-11 12:36:16 -0500 BraundBJ | WIP: weekly projection model and This week tab
+3e2cb75 2026-11-11 12:23:59 -0500 Claude | Injury-aware values, twice-daily light refresh, raw-value calculator
+5bd66ef 2026-11-11 12:22:56 -0500 BraundBJ | WIP: injury-aware rest-of-season values, twice-daily light refresh, raw-value calculator
+a069362 2026-11-06 06:39:19 -0500 BraundBJ | Compact view: cards show 6 key fields (tap for more); long lists scroll in their own box
+086fc16 2026-11-04 22:11:11 -0500 BraundBJ | Phone layout for standings odds and draft order: one row per team with a shaded strip
+ff4de43 2026-11-04 22:08:57 -0500 BraundBJ | Compact view for phones
+71d9791 2026-10-29 22:24:10 -0400 BraundBJ | Trade finder: up to 200 deals and a gain range filter
+49ce80e 2026-10-29 22:21:32 -0400 BraundBJ | Trade finder: show every deal found (up to 60 simulated) in a scrolling list
+4c79cf3 2026-10-29 22:21:00 -0400 BraundBJ | Trade finder: dead-even market option (±3%)
+9c9817d 2026-10-29 22:15:30 -0400 BraundBJ | Trade finder judged by market value; collapsible top bar
+660529a 2026-10-29 22:11:52 -0400 BraundBJ | Collapsible top bar (remembers your choice)
+f26fe6f 2026-10-29 21:37:14 -0400 BraundBJ | Save out-of-sample projection forecasts for calibration checks
+28f408e 2026-10-29 21:35:25 -0400 BraundBJ | Trade finder and player rankings
+a3a2929 2026-10-29 21:18:37 -0400 BraundBJ | Pin the first column of every table while scrolling sideways
+cafbaa8 2026-10-29 21:12:59 -0400 BraundBJ | Draft study: median PPG per pick on chart hover (every game, never played = 0)
+6d7e04f 2026-10-29 21:07:16 -0400 BraundBJ | Draft study: count picks who never played 8 games as misses; show tier PPG lines
+9071d20 2026-10-29 21:05:46 -0400 BraundBJ | Show tier PPG lines and what drives pick values
+ca721c6 2026-10-29 20:47:07 -0400 BraundBJ | Any league, standings odds, market values, trends, sortable tables
+8bdf392 2026-10-29 14:34:12 -0400 BraundBJ | Rebuild on code changes too
+bb5490a 2026-10-29 14:16:05 -0400 BraundBJ | War Room: weekly auto-updating build
+
+=== origin/injuries-raw-calc
+5bd66ef 2026-11-11 12:22:56 -0500 BraundBJ | WIP: injury-aware rest-of-season values, twice-daily light refresh, raw-value calculator
+a069362 2026-11-06 06:39:19 -0500 BraundBJ | Compact view: cards show 6 key fields (tap for more); long lists scroll in their own box
+086fc16 2026-11-04 22:11:11 -0500 BraundBJ | Phone layout for standings odds and draft order: one row per team with a shaded strip
+ff4de43 2026-11-04 22:08:57 -0500 BraundBJ | Compact view for phones
+71d9791 2026-10-29 22:24:10 -0400 BraundBJ | Trade finder: up to 200 deals and a gain range filter
+49ce80e 2026-10-29 22:21:32 -0400 BraundBJ | Trade finder: show every deal found (up to 60 simulated) in a scrolling list
+4c79cf3 2026-10-29 22:21:00 -0400 BraundBJ | Trade finder: dead-even market option (±3%)
+9c9817d 2026-10-29 22:15:30 -0400 BraundBJ | Trade finder judged by market value; collapsible top bar
+660529a 2026-10-29 22:11:52 -0400 BraundBJ | Collapsible top bar (remembers your choice)
+f26fe6f 2026-10-29 21:37:14 -0400 BraundBJ | Save out-of-sample projection forecasts for calibration checks
+28f408e 2026-10-29 21:35:25 -0400 BraundBJ | Trade finder and player rankings
+a3a2929 2026-10-29 21:18:37 -0400 BraundBJ | Pin the first column of every table while scrolling sideways
+cafbaa8 2026-10-29 21:12:59 -0400 BraundBJ | Draft study: median PPG per pick on chart hover (every game, never played = 0)
+6d7e04f 2026-10-29 21:07:16 -0400 BraundBJ | Draft study: count picks who never played 8 games as misses; show tier PPG lines
+9071d20 2026-10-29 21:05:46 -0400 BraundBJ | Show tier PPG lines and what drives pick values
+ca721c6 2026-10-29 20:47:07 -0400 BraundBJ | Any league, standings odds, market values, trends, sortable tables
+8bdf392 2026-10-29 14:34:12 -0400 BraundBJ | Rebuild on code changes too
+bb5490a 2026-10-29 14:16:05 -0400 BraundBJ | War Room: weekly auto-updating build
+
+=== origin/valuation-overhaul
+5d46f52 2026-12-02 23:38:54 -0500 BraundBJ | Fix sparse historical folds and add independent sustained rookie outcome study
+252dc1b 2026-12-02 23:37:09 -0500 BraundBJ | Add matched held-out valuation challengers and subgroup calibration audit
+5875ade 2026-12-02 23:32:05 -0500 BraundBJ | Estimate paired playoff and championship trade impact
+e649ab5 2026-12-02 23:31:16 -0500 BraundBJ | Add validation preview, model-versioned history and methodology disclosures
+54b3b65 2026-12-02 23:30:27 -0500 BraundBJ | Account for roster cuts and evaluate both trade partners
+df7b28b 2026-12-02 23:29:51 -0500 BraundBJ | Align browser valuation and lineup logic with revised model
+f8544cd 2026-12-02 23:27:15 -0500 BraundBJ | Revise forecasting and player valuation; add chronological valuation backtests
+7f75469 2026-12-02 23:16:17 -0500 BraundBJ | Add optional personal conservative trade guardrail
+085b798 2026-12-02 23:12:34 -0500 Claude | Revert max PF draft order
+91e4367 2026-12-02 23:07:31 -0500 Claude | Revert trade handicap on Brady's own trades
+9cb7c84 2026-12-02 22:54:13 -0500 Claude | Trade handicap on Brady's own trades, with an off switch
+5a4c0de 2026-12-02 22:42:11 -0500 Claude | 2027 draft order: non-playoff teams by max PF, lowest first
+ddacc55 2026-12-01 21:30:58 -0500 Claude | Handle players with no birthdate in extend_horizons
+7b0895e 2026-11-24 22:47:56 -0500 Claude | Ignore injuries in rest-of-2026 value unless on IR/PUP
+bb0b2e1 2026-11-17 06:40:31 -0500 Claude | Playoff availability calibration: median of healthy starters only (backup QBs were inflating it)
+16010c5 2026-11-17 06:36:28 -0500 Claude | Projection tracker: save each week's last pre-game projections, backfill 2026 weeks 1-10 out of sample, score against actual points and Sleeper's projections; panel on This week
+9cc7ac8 2026-11-17 06:27:28 -0500 Claude | Playoff lineup: simulate each week with availability draws and bench substitution instead of discounting starters
+82da827 2026-11-17 06:25:19 -0500 Claude | League table: future value without picks, now/future index vs league average, direction; team card
+7355917 2026-11-17 06:18:19 -0500 Claude | Playoff PPG column shows PPG if he plays; expected points move to the hover
+9bf2176 2026-11-17 06:15:24 -0500 Claude | Playoff PPG: calibrate availability to the historical weeks 15-17 play rate of healthy starters (86%)
+6fdd1f4 2026-11-15 10:42:06 -0500 Claude | Seed the five record/division qualifiers 1-5 by record; seed 6 stays the points-for spot
+3b2bd4c 2026-11-15 09:28:35 -0500 Claude | Sell-by dates, small-sample tag, trade grades, value history charts and buy-low/sell-high flags; floor young players' year-to-year healthy chance
+c6e0741 2026-11-15 09:13:34 -0500 Claude | Team playoff lineup, contention window, daily value snapshots on the history branch
+efc4df0 2026-11-15 09:04:48 -0500 Claude | Playoff odds follow league rules (division winners, next two records, points-for spot); projected playoff PPG for weeks 15-17
+ae8bd7f 2026-11-11 12:39:51 -0500 Claude | Weekly projection model and This week tab
+6ded8fc 2026-11-11 12:36:16 -0500 BraundBJ | WIP: weekly projection model and This week tab
+3e2cb75 2026-11-11 12:23:59 -0500 Claude | Injury-aware values, twice-daily light refresh, raw-value calculator
+5bd66ef 2026-11-11 12:22:56 -0500 BraundBJ | WIP: injury-aware rest-of-season values, twice-daily light refresh, raw-value calculator
+a069362 2026-11-06 06:39:19 -0500 BraundBJ | Compact view: cards show 6 key fields (tap for more); long lists scroll in their own box
+086fc16 2026-11-04 22:11:11 -0500 BraundBJ | Phone layout for standings odds and draft order: one row per team with a shaded strip
+ff4de43 2026-11-04 22:08:57 -0500 BraundBJ | Compact view for phones
+71d9791 2026-10-29 22:24:10 -0400 BraundBJ | Trade finder: up to 200 deals and a gain range filter
+49ce80e 2026-10-29 22:21:32 -0400 BraundBJ | Trade finder: show every deal found (up to 60 simulated) in a scrolling list
+4c79cf3 2026-10-29 22:21:00 -0400 BraundBJ | Trade finder: dead-even market option (±3%)
+9c9817d 2026-10-29 22:15:30 -0400 BraundBJ | Trade finder judged by market value; collapsible top bar
+660529a 2026-10-29 22:11:52 -0400 BraundBJ | Collapsible top bar (remembers your choice)
+f26fe6f 2026-10-29 21:37:14 -0400 BraundBJ | Save out-of-sample projection forecasts for calibration checks
+28f408e 2026-10-29 21:35:25 -0400 BraundBJ | Trade finder and player rankings
+a3a2929 2026-10-29 21:18:37 -0400 BraundBJ | Pin the first column of every table while scrolling sideways
+cafbaa8 2026-10-29 21:12:59 -0400 BraundBJ | Draft study: median PPG per pick on chart hover (every game, never played = 0)
+6d7e04f 2026-10-29 21:07:16 -0400 BraundBJ | Draft study: count picks who never played 8 games as misses; show tier PPG lines
+9071d20 2026-10-29 21:05:46 -0400 BraundBJ | Show tier PPG lines and what drives pick values
+ca721c6 2026-10-29 20:47:07 -0400 BraundBJ | Any league, standings odds, market values, trends, sortable tables
+8bdf392 2026-10-29 14:34:12 -0400 BraundBJ | Rebuild on code changes too
+bb5490a 2026-10-29 14:16:05 -0400 BraundBJ | War Room: weekly auto-updating build
+
+=== origin/backup/pre-valuation-overhaul-2026-12-02
+7f75469 2026-12-02 23:16:17 -0500 BraundBJ | Add optional personal conservative trade guardrail
+085b798 2026-12-02 23:12:34 -0500 Claude | Revert max PF draft order
+91e4367 2026-12-02 23:07:31 -0500 Claude | Revert trade handicap on Brady's own trades
+9cb7c84 2026-12-02 22:54:13 -0500 Claude | Trade handicap on Brady's own trades, with an off switch
+5a4c0de 2026-12-02 22:42:11 -0500 Claude | 2027 draft order: non-playoff teams by max PF, lowest first
+ddacc55 2026-12-01 21:30:58 -0500 Claude | Handle players with no birthdate in extend_horizons
+7b0895e 2026-11-24 22:47:56 -0500 Claude | Ignore injuries in rest-of-2026 value unless on IR/PUP
+bb0b2e1 2026-11-17 06:40:31 -0500 Claude | Playoff availability calibration: median of healthy starters only (backup QBs were inflating it)
+16010c5 2026-11-17 06:36:28 -0500 Claude | Projection tracker: save each week's last pre-game projections, backfill 2026 weeks 1-10 out of sample, score against actual points and Sleeper's projections; panel on This week
+9cc7ac8 2026-11-17 06:27:28 -0500 Claude | Playoff lineup: simulate each week with availability draws and bench substitution instead of discounting starters
+82da827 2026-11-17 06:25:19 -0500 Claude | League table: future value without picks, now/future index vs league average, direction; team card
+7355917 2026-11-17 06:18:19 -0500 Claude | Playoff PPG column shows PPG if he plays; expected points move to the hover
+9bf2176 2026-11-17 06:15:24 -0500 Claude | Playoff PPG: calibrate availability to the historical weeks 15-17 play rate of healthy starters (86%)
+6fdd1f4 2026-11-15 10:42:06 -0500 Claude | Seed the five record/division qualifiers 1-5 by record; seed 6 stays the points-for spot
+3b2bd4c 2026-11-15 09:28:35 -0500 Claude | Sell-by dates, small-sample tag, trade grades, value history charts and buy-low/sell-high flags; floor young players' year-to-year healthy chance
+c6e0741 2026-11-15 09:13:34 -0500 Claude | Team playoff lineup, contention window, daily value snapshots on the history branch
+efc4df0 2026-11-15 09:04:48 -0500 Claude | Playoff odds follow league rules (division winners, next two records, points-for spot); projected playoff PPG for weeks 15-17
+ae8bd7f 2026-11-11 12:39:51 -0500 Claude | Weekly projection model and This week tab
+6ded8fc 2026-11-11 12:36:16 -0500 BraundBJ | WIP: weekly projection model and This week tab
+3e2cb75 2026-11-11 12:23:59 -0500 Claude | Injury-aware values, twice-daily light refresh, raw-value calculator
+5bd66ef 2026-11-11 12:22:56 -0500 BraundBJ | WIP: injury-aware rest-of-season values, twice-daily light refresh, raw-value calculator
+a069362 2026-11-06 06:39:19 -0500 BraundBJ | Compact view: cards show 6 key fields (tap for more); long lists scroll in their own box
+086fc16 2026-11-04 22:11:11 -0500 BraundBJ | Phone layout for standings odds and draft order: one row per team with a shaded strip
+ff4de43 2026-11-04 22:08:57 -0500 BraundBJ | Compact view for phones
+71d9791 2026-10-29 22:24:10 -0400 BraundBJ | Trade finder: up to 200 deals and a gain range filter
+49ce80e 2026-10-29 22:21:32 -0400 BraundBJ | Trade finder: show every deal found (up to 60 simulated) in a scrolling list
+4c79cf3 2026-10-29 22:21:00 -0400 BraundBJ | Trade finder: dead-even market option (±3%)
+9c9817d 2026-10-29 22:15:30 -0400 BraundBJ | Trade finder judged by market value; collapsible top bar
+660529a 2026-10-29 22:11:52 -0400 BraundBJ | Collapsible top bar (remembers your choice)
+f26fe6f 2026-10-29 21:37:14 -0400 BraundBJ | Save out-of-sample projection forecasts for calibration checks
+28f408e 2026-10-29 21:35:25 -0400 BraundBJ | Trade finder and player rankings
+a3a2929 2026-10-29 21:18:37 -0400 BraundBJ | Pin the first column of every table while scrolling sideways
+cafbaa8 2026-10-29 21:12:59 -0400 BraundBJ | Draft study: median PPG per pick on chart hover (every game, never played = 0)
+6d7e04f 2026-10-29 21:07:16 -0400 BraundBJ | Draft study: count picks who never played 8 games as misses; show tier PPG lines
+9071d20 2026-10-29 21:05:46 -0400 BraundBJ | Show tier PPG lines and what drives pick values
+ca721c6 2026-10-29 20:47:07 -0400 BraundBJ | Any league, standings odds, market values, trends, sortable tables
+8bdf392 2026-10-29 14:34:12 -0400 BraundBJ | Rebuild on code changes too
+bb5490a 2026-10-29 14:16:05 -0400 BraundBJ | War Room: weekly auto-updating build
+

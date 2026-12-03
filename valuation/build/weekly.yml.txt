@@ -1,0 +1,117 @@
+name: Weekly War Room update
+
+on:
+  schedule:
+    - cron: "17 14 * * 2"   # full rebuild: every Tuesday 14:17 UTC (9:17-10:17 am Eastern)
+    - cron: "37 13 * * *"   # light refresh (injuries, rosters, market): daily ~8:37 am Eastern
+    - cron: "37 22 * * *"   # light refresh: daily ~5:37 pm Eastern
+  push:                      # rebuild when the code changes
+    branches: [main]
+    paths: ["pipeline/**", "site/**", "data/**", "run.sh", "requirements.txt", ".github/workflows/**"]
+  workflow_dispatch:         # "Run workflow" button on the Actions tab
+    inputs:
+      mode:
+        description: "full (retrain) or light (injuries, rosters, market only)"
+        required: false
+        default: full
+      week:
+        description: "Force a week (leave blank to use the latest completed week)"
+        required: false
+
+permissions:
+  contents: write   # the build commits a daily value snapshot to the history branch
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      # NFL history (1999-2025) never changes, so keep it between runs; 2026 files always re-download
+      - uses: actions/cache@v4
+        with:
+          path: work/stats/raw
+          key: nfl-raw-v1
+      - name: Pick mode
+        id: mode
+        run: |
+          if [ "${{ github.event_name }}" = schedule ] && [ "${{ github.event.schedule }}" != "17 14 * * 2" ]; then echo "mode=light" >> "$GITHUB_OUTPUT";
+          elif [ "${{ inputs.mode }}" = light ]; then echo "mode=light" >> "$GITHUB_OUTPUT";
+          else echo "mode=full" >> "$GITHUB_OUTPUT"; fi
+      # the last weekly model (features, projections, stat results), for light refreshes
+      - uses: actions/cache/restore@v4
+        if: steps.mode.outputs.mode == 'light'
+        with:
+          path: |
+            work/stats/features.parquet
+            work/stats/features_weekly.parquet
+            work/stats/week.json
+            work/stats/proj
+            work/stats/results
+            work/rookie/raw
+          key: model-none
+          restore-keys: model-
+      - name: Build
+        env:
+          WR_ROOT: ${{ github.workspace }}/work
+          WR_WEEK: ${{ inputs.week }}
+          MODE: ${{ steps.mode.outputs.mode }}
+        run: ./run.sh
+      # one small file a day of every player's and pick's values, kept on the history branch (never rebuilt later)
+      # plus the projection tracker: each week's last pre-game projections, scored once the week is played
+      - name: Save value snapshot
+        continue-on-error: true
+        env:
+          WR_ROOT: ${{ github.workspace }}/work
+        run: |
+          git fetch -q --depth=1 origin history
+          git worktree add -q --detach hist FETCH_HEAD
+          python3 -I pipeline/snapshot.py work/site/data.json hist/values
+          mkdir -p hist/track
+          python3 -I pipeline/proj_track.py save work/stats/proj/week_proj.json hist/track || echo "projection save skipped"
+          if [ -f work/stats/weekly_rows.parquet ]; then python3 -I pipeline/proj_track.py backfill work/stats/weekly_rows.parquet work/stats/proj/week_model.pkl work/rookie/raw/db_playerids.csv hist/track || echo "backfill skipped"; fi
+          python3 -I pipeline/proj_track.py score hist/track public/track.json || echo "scoring skipped"
+          cd hist
+          git add values track
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898699+github-actions[bot]@users.noreply.github.com" commit -qm "Value snapshot $(date -u +%F)"
+          git push -q origin HEAD:history
+      # the page reads its value history from here (charts, buy-low / sell-high flags)
+      - name: Pack value history
+        continue-on-error: true
+        run: python3 -I pipeline/history_pack.py hist/values public/history.json
+      - uses: actions/cache/save@v4
+        if: steps.mode.outputs.mode == 'full'
+        with:
+          path: |
+            work/stats/features.parquet
+            work/stats/features_weekly.parquet
+            work/stats/week.json
+            work/stats/proj
+            work/stats/results
+            work/rookie/raw
+          key: model-${{ github.run_id }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
