@@ -1239,6 +1239,42 @@ function verdictCard(res) {
     <div class="row mut"><span>Lineup points by season</span><span></span></div>
     ${['Rest of 2026', '2027', '2028', '2029', '2030', '2031'].map((lab, h) => `<div class="row"><span>${lab}</span><span>${sg(res.d[h])}</span></div>`).join('')}</div>`;
 }
+// Paired Monte Carlo: same schedule and scoring shocks before and after a trade.
+function tradeOdds(a,b) {
+  const info=L.simInfo, n=L.teams.length, k=L.playoffTeams, ns=1500;
+  if(!info || info.played>=L.playoffStart || k<2 || k>n || WEEKS[0]<=0) return '';
+  const ix=L.teams.map((t,i)=>i), ia=L.teams.indexOf(a.t), ib=L.teams.indexOf(b.t);
+  const deltas=ix.map(i=>i===ia?a.d[0]/WEEKS[0]:i===ib?b.d[0]/WEEKS[0]:0);
+  const rng=mulberry(crc32(L.id+'-trade-odds')), po=[Array(n).fill(0),Array(n).fill(0)], champs=[Array(n).fill(0),Array(n).fill(0)];
+  for(let sim=0;sim<ns;sim++){
+    const offset=ix.map(()=>gauss(rng)*6);
+    const weekly=info.future.map(()=>ix.map(()=>gauss(rng)*info.sigma));
+    const rounds=Array.from({length:Math.ceil(Math.log2(k))},()=>ix.map(()=>gauss(rng)*info.sigma));
+    for(let scenario=0;scenario<2;scenario++){
+      const mean=info.mean.map((v,i)=>v+scenario*deltas[i]+offset[i]);
+      const wins=L.teams.map(t=>t.w+t.tie/2), pf=L.teams.map(t=>t.pf);
+      info.future.forEach((games,w)=>games.forEach(([i,j])=>{
+        const x=mean[i]+weekly[w][i], y=mean[j]+weekly[w][j];
+        pf[i]+=x;pf[j]+=y;if(x>y)wins[i]++;else wins[j]++;
+      }));
+      let field=seedOrder(wins,pf,ix).slice(0,k);
+      field.forEach(i=>po[scenario][i]++);
+      const seed=new Map(field.map((i,j)=>[i,j]));
+      for(let r=0;field.length>1;r++){
+        const bracket=2**Math.ceil(Math.log2(field.length)), byes=bracket-field.length;
+        const next=field.slice(0,byes), play=field.slice(byes);
+        for(let j=0;j<play.length/2;j++){
+          const x=play[j],y=play[play.length-1-j];
+          next.push(mean[x]+rounds[r][x]>=mean[y]+rounds[r][y]?x:y);
+        }
+        field=next.sort((x,y)=>seed.get(x)-seed.get(y));
+      }
+      champs[scenario][field[0]]++;
+    }
+  }
+  const line=(counts,i)=>{const x=100*counts[0][i]/ns,y=100*counts[1][i]/ns;return x.toFixed(1)+'% → '+y.toFixed(1)+'% ('+(y-x>=0?'+':'')+(y-x).toFixed(1)+' pp)';};
+  return '<div class="verdict" style="grid-column:1/-1"><b>Estimated playoff and championship impact</b>'+[ia,ib].map(i=>'<div class="row"><b>'+esc(L.teams[i].name)+'</b></div><div class="row"><span>Make playoffs</span><span>'+line(po,i)+'</span></div><div class="row"><span>Win championship</span><span>'+line(champs,i)+'</span></div>').join('')+'<p class="mut">1,500 paired trials; uses remaining regular-season schedule and an approximate reseeded single-elimination playoff bracket. Trade scoring guardrails do not affect these odds. Matchup-specific playoff projections and special playoff rules are not modeled here.</p></div>';
+}
 function renderVerdicts() {
   const box = document.getElementById('verdicts');
   if (tA.value === tB.value) { box.innerHTML = '<p class="empty">Pick two different teams.</p>'; return; }
@@ -1251,7 +1287,8 @@ function renderVerdicts() {
   else { const w = overall > 0 ? a : b, l = overall > 0 ? b : a; what = l.own >= 10 ? `Both gain, ${w.t.name} gains more` : `${w.t.name} wins`; }
   box.innerHTML = `<div class="overall" style="grid-column:1/-1"><span class="what">${esc(what)}</span>
       <span class="big ${Math.abs(overall) >= 10 ? 'num-good' : ''}">${Math.abs(overall) < 0.5 ? '0' : (overall > 0 ? '+' : '−') + Math.abs(Math.round(overall))}</span>
-      <span class="mut">Overall, −100 to +100 from ${esc(tA.value)}'s side.</span></div>` + verdictCard(a) + verdictCard(b);
+      <span class="mut">Overall, −100 to +100 from ${esc(tA.value)}'s side.</span></div>` + verdictCard(a) + verdictCard(b) + '<div style="grid-column:1/-1"><button class="more" id="tradeOddsBtn">Estimate playoff / title impact</button><div id="tradeOddsOut"></div></div>';
+  document.getElementById('tradeOddsBtn').onclick=()=>{document.getElementById('tradeOddsOut').innerHTML=tradeOdds(a,b)||'<p class="mut">Odds unavailable after playoffs begin or with an unsupported format.</p>';};
 }
 function resetTrade() { pickA.clear(); pickB.clear(); if (tradeReady) { tradeReady = false; if (location.hash.slice(1) === 'trade') initTrade(); } }
 function initTrade() {
