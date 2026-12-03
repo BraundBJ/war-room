@@ -26,9 +26,10 @@ const assert = require('node:assert/strict');
   await page.locator('#tA').selectOption(teams[0]);await page.locator('#tB').selectOption(teams[1]);
   await page.locator('#lA input').first().check();await page.locator('#lB input').first().check();
   assert.doesNotMatch(await page.locator('#verdicts').innerText(),/Personal trade guardrail/);
-  await page.locator('#lA input:checked').uncheck(); await page.locator('#lB input:checked').uncheck();
+  for(const side of ['#lA','#lB']) while(await page.locator(side+' input:checked').count()) await page.locator(side+' input:checked').first().uncheck();
+  for(const team of teams.filter(t=>t!==teams[1])) { if(await page.locator('#lA input[value^="pk-"]').count()) break; await page.locator('#tA').selectOption(team); }
   const pk=page.locator('#lA input[value^="pk-"]').first(); await pk.check();
-  const pickOnly=await page.locator('#verdicts').innerText(); assert.match(pickOnly,/Future draft capital gained \/ lost/); assert.ok(!/NaN|Infinity/.test(pickOnly));
+  const pickOnly=await page.locator('#verdicts').innerText(); assert.match(pickOnly,/Future draft capital gained \/ lost/); assert.equal(await page.locator('[aria-label="Contender scale 0 on a scale of minus 100 to 100"]').count(),2); assert.ok(!/NaN|Infinity/.test(pickOnly));
   await pk.uncheck();
   for(const tab of ['team','week','players','trade','league','picks','study','signals','method']){
    await page.evaluate(t=>location.hash=t,tab);
