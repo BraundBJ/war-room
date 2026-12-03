@@ -425,6 +425,9 @@ body.compact .tw td { font-size: 12.5px; }
       <h3>Value history</h3>
       <p>Every player's and pick's contender, rebuilder and market values are saved once a day, starting November 15, 2026. A player shows Buy low when his market value fell 12% or more over four weeks while ours held at least 10 points better, and Sell high for the reverse. Flags start once two weeks of history exist.</p>
       <p class="mut" id="mBuilt"></p>
+      <h3>Personal trade guardrail</h3>
+      <p><label class="fl"><input type="checkbox" id="tradeGuardrail"> Enable 10% conservative trade adjustment</label></p>
+      <p>Applies only to team-based trades involving the default league’s BraundJB roster, regardless of which side it is on. For each contender and rebuilder valuation, subtract 10% of the larger of value sent or received from your net gain; add the same percentage of the other team’s own trade-value base to its net gain. This shifts each trade score by up to 10 points against you. Raw player values, market values, lineup projections and historical trade grades stay unchanged. This browser remembers your setting. Toggle it off for the unadjusted result.</p>
     </div>
   </section>
 </main>
@@ -1158,7 +1161,21 @@ function renderList(sel, list, picks, filter) {
   list.querySelectorAll('input').forEach(i => i.addEventListener('change', () => { i.checked ? picks.add(i.value) : picks.delete(i.value); renderVerdicts(); }));
 }
 const clampS = x => Math.max(-100, Math.min(100, x));
-function evalSide(name, out, inn) {
+const guardInput = document.getElementById("tradeGuardrail");
+guardInput.checked = store.get("wr-trade-guardrail") !== "0";
+let guardVersion = 0;
+const guardOwner = (D.raw.users || []).find(u => u.display_name === M.me)?.user_id;
+function guardDirection(name, partner) {
+  if (!guardInput.checked || !L.isDefault || name === partner || !guardOwner) return 0;
+  const a = L.teamBy.get(name), b = L.teamBy.get(partner);
+  if (!a || !b) return 0;
+  return a.uid === guardOwner ? -1 : b.uid === guardOwner ? 1 : 0;
+}
+function tradeAdjustment(net, sent, received, direction) {
+  const amount = direction * 0.1 * Math.max(sent, received, 0);
+  return {net: net + amount, amount, s: clampS(100 * (net + amount) / Math.max(sent, received, 1))};
+}
+function evalSide(name, out, inn, partner) {
   const t = L.teamBy.get(name), base = baseOf(name);
   const outP = new Set([...out].filter(id => !isPick(id))), inP = [...inn].filter(id => !isPick(id));
   const outK = [...out].filter(isPick).map(id => L.pickById.get(id)), inK = [...inn].filter(isPick).map(id => L.pickById.get(id));
@@ -1168,11 +1185,13 @@ function evalSide(name, out, inn) {
   const d = after.map((x, h) => x - base[h]);
   const lose = base.map((x, h) => x - without[h]), gain = withIn.map((x, h) => x - base[h]);
   const kv = (ks, mode) => ks.reduce((a, k) => a + pickVal(k, mode), 0);
+  const direction = guardDirection(name, partner);
   const score = mode => { const net = weigh(d, mode) + kv(inK, mode) - kv(outK, mode), Lo = weigh(lose, mode) + kv(outK, mode), G = weigh(gain, mode) + kv(inK, mode);
-    return {net, L: Lo, G, s: clampS(100 * net / Math.max(Lo, G, 1))}; };
+    return {...tradeAdjustment(net, Lo, G, direction), L: Lo, G}; };
   const sc = score('contender'), sr = score('rebuilder');
   return {t, d, c: sc.net, r: sr.net, sc: sc.s, sr: sr.s, mine: t.mode === 'contender' ? sc.net : sr.net,
-          own: t.mode === 'contender' ? sc.s : sr.s, G: t.mode === 'contender' ? sc.G : sr.G, L: t.mode === 'contender' ? sc.L : sr.L};
+          own: t.mode === 'contender' ? sc.s : sr.s, G: t.mode === 'contender' ? sc.G : sr.G, L: t.mode === 'contender' ? sc.L : sr.L,
+          adjustment: t.mode === 'contender' ? sc.amount : sr.amount, direction};
 }
 const scaleRow = (label, v) => {
   const w = Math.abs(v) / 2, left = v >= 0 ? 50 : 50 - w;
@@ -1186,7 +1205,8 @@ function verdictCard(res) {
     <div class="mut" style="font-size:12px">trade score for their mode, −100 to +100</div>
     ${scaleRow('Contender scale', res.sc)}${scaleRow('Rebuilder scale', res.sr)}
     <div class="row mut"><span>Value sent / received</span><span>${f0(res.L)} / ${f0(res.G)}</span></div>
-    <div class="row mut"><span>Net value, their mode</span><span>${sgv(res.mine)}</span></div>
+    ${res.direction ? `<div class="row mut"><span>Personal trade guardrail (10%)</span><span>${sgv(res.adjustment)}</span></div>` : ''}
+    <div class="row mut"><span>Net value, their mode${res.direction ? ' (adjusted)' : ''}</span><span>${sgv(res.mine)}</span></div>
     <div class="row mut"><span>Lineup points by season</span><span></span></div>
     ${['Rest of 2026', '2027', '2028', '2029', '2030', '2031'].map((lab, h) => `<div class="row"><span>${lab}</span><span>${sg(res.d[h])}</span></div>`).join('')}</div>`;
 }
@@ -1194,7 +1214,7 @@ function renderVerdicts() {
   const box = document.getElementById('verdicts');
   if (tA.value === tB.value) { box.innerHTML = '<p class="empty">Pick two different teams.</p>'; return; }
   if (!pickA.size && !pickB.size) { box.innerHTML = '<p class="empty">Select players on either side to see what the trade does to both lineups.</p>'; return; }
-  const a = evalSide(tA.value, pickA, pickB), b = evalSide(tB.value, pickB, pickA);
+  const a = evalSide(tA.value, pickA, pickB, tB.value), b = evalSide(tB.value, pickB, pickA, tA.value);
   const overall = (a.own - b.own) / 2;
   let what;
   if (Math.abs(overall) < 10) what = a.own >= 10 && b.own >= 10 ? 'Both teams gain, about evenly' : 'Fair trade';
@@ -1237,7 +1257,7 @@ async function findTrades() {
   if (fBusy) return; fBusy = true;
   const out = document.getElementById('fOut'), btn = document.getElementById('fGo');
   btn.disabled = true;
-  const lid = L.id, me = L.teamBy.get(ME);
+  const lid = L.id, me = L.teamBy.get(ME), finderVersion = guardVersion;
   const goal = document.getElementById('fGoal').value === 'mine' ? me.mode : document.getElementById('fGoal').value;
   const want = document.getElementById('fPos').value, partner = document.getElementById('fTeam').value;
   const maxSend = +document.getElementById('fMax').value, usePicks = document.getElementById('fPicks').checked;
@@ -1247,7 +1267,7 @@ async function findTrades() {
   try {
     if (!L.market || !Object.keys(L.market).length) { out.innerHTML = '<p class="empty">Market values haven\'t loaded yet; try again in a moment.</p>'; return; }
     out.innerHTML = '<p class="empty">Working out what every player is worth to you…</p>';
-    await ensureVals(ME, true); if (L.id !== lid) return;
+    await ensureVals(ME, true); if (L.id !== lid || guardVersion !== finderVersion) return;
     // what I can send: anything the market prices, cheapest to my lineup per market dollar first
     const myAssets = me.roster.map(id => P[byId.get(id)]).filter(p => p && p.mv > 0).map(p => ({id: p.id, p, cost: Math.max(0, valToM(ME, p, goal) || 0)}))
       .concat(usePicks ? me.picks.map(id => L.pickById.get(id)).filter(k => k && k.mv > 0).map(k => ({id: k.id, k, cost: pickVal(k, goal)})) : [])
@@ -1271,7 +1291,7 @@ async function findTrades() {
           if (m < tv * lo || m > tv * hi) continue;
           pkg.sort((a, b) => mv(a) - mv(b));
           while (pkg.length > 1 && m - mv(pkg[0]) >= tv * lo) { m -= mv(pkg[0]); pkg.shift(); }
-          const cost = pkg.reduce((a, z) => a + z.cost, 0), net = x.gain - cost;
+          const cost = pkg.reduce((a, z) => a + z.cost, 0), net = tradeAdjustment(x.gain - cost, cost, x.gain, guardDirection(ME, t.name)).net;
           const key = t.name + '|' + x.p.id + '|' + pkg.map(z => z.id).sort().join(',');
           if (net > 100 && !seen.has(key)) { seen.add(key); cands.push({t, x, pkg, est: net, mSend: m, mGet: tv}); }
         }
@@ -1283,9 +1303,9 @@ async function findTrades() {
     const res = [];
     for (let i = 0; i < short.length; i++) {
       if (i % 5 === 0) { out.innerHTML = `<p class="empty">Simulating the best deals… ${i + 1} of ${short.length}</p>`; await new Promise(r => setTimeout(r, 0)); }
-      if (L.id !== lid) return;
+      if (L.id !== lid || guardVersion !== finderVersion) return;
       const c = short[i], give = new Set(c.pkg.map(a => a.id)), get = new Set([c.x.p.id]);
-      const a = evalSide(ME, give, get);
+      const a = evalSide(ME, give, get, c.t.name);
       const mine = goal === 'contender' ? a.c : a.r, myScore = goal === 'contender' ? a.sc : a.sr;
       if (mine > 0) res.push({c, a, mine, myScore});
     }
@@ -1325,6 +1345,13 @@ function renderFinder() {
     document.getElementById('calc').scrollIntoView({behavior: 'smooth', block: 'start'});
   }));
 }
+guardInput.addEventListener("change", () => {
+  store.set("wr-trade-guardrail", guardInput.checked ? "1" : "0");
+  guardVersion++;
+  fResults = null;
+  document.getElementById("fOut").innerHTML = '<p class="empty">Trade adjustment changed. Select Find trades to refresh suggestions.</p>';
+  if (tradeReady) renderVerdicts();
+});
 document.getElementById('fGo').addEventListener('click', findTrades);
 ['fGmin', 'fGmax'].forEach(id => document.getElementById(id).addEventListener('input', renderFinder));
 
