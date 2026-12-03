@@ -1,0 +1,68 @@
+name: Independent rookie study (no deployment)
+on:
+  push:
+    branches: [rookie-study-rebuild]
+    paths: ['rebuilt/*.py', '.github/workflows/rookie-rebuild.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: rookie-study-rebuild
+  cancel-in-progress: false
+jobs:
+  research:
+    if: github.ref == 'refs/heads/rookie-study-rebuild'
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pandas numpy scikit-learn
+      - run: python -m compileall -q rebuilt
+      - name: Download public NFL history
+        run: |
+          set -e
+          mkdir -p /tmp/rookie-nfl rebuilt/results
+          for y in $(seq 2017 2025); do
+            curl -fsSL --retry 3 "https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_$y.csv" -o "/tmp/rookie-nfl/week_$y.csv"
+          done
+          curl -fsSL --retry 3 https://github.com/nflverse/nflverse-data/releases/download/players/players.csv -o /tmp/rookie-nfl/players.csv
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/dynastyprocess/data/master/files/db_playerids.csv -o /tmp/rookie-nfl/db_playerids.csv
+          (cd /tmp/rookie-nfl && sha256sum *.csv) > rebuilt/results/nfl_inputs.sha256
+      - name: Collect and archive draft selections
+        run: |
+          set -e
+          python -u rebuilt/crawl.py --seed-league 1313707182407024640 --user-seasons 2025,2024,2022,2020,2019,2018 --target 5000 --rate 240 --batch 80 --max-minutes 60 --db /tmp/rookie-crawl.db
+          python rebuilt/export.py /tmp/rookie-crawl.db rebuilt/results/picks.csv.gz
+          printf 'run=%s\ncommit=%s\nseed=1313707182407024640\nrate=240\ntarget=5000\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > rebuilt/results/provenance.txt
+      - name: Recompute outcomes and validate candidate curves
+        run: |
+          python rebuilt/analyze.py /tmp/rookie-nfl rebuilt/results/picks.csv.gz rebuilt/results
+          python - <<'PY'
+          import json,pandas as pd
+          x=json.load(open('rebuilt/results/candidate_curves.json'))
+          assert x['matched_picks']>0 and len(x['slots'])==36
+          for k in ('y1','y2','y3'):
+              v=[r[k] for r in x['slots']]
+              assert all(a>=b>=0 for a,b in zip(v,v[1:]))
+          print(pd.read_csv('rebuilt/results/slot_summary.csv').head(12).to_string(index=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rookie-study-research
+          path: rebuilt/results
+          retention-days: 90
+      - name: Save reproducible sample and results to research branch
+        if: always()
+        run: |
+          set -e
+          test "$GITHUB_REF" = refs/heads/rookie-study-rebuild
+          test -s rebuilt/results/picks.csv.gz || exit 0
+          (cd rebuilt/results && find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+          git add rebuilt/results
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Archive independent rookie sample and research outputs"
+          git push origin HEAD:refs/heads/rookie-study-rebuild
