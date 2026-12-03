@@ -339,7 +339,7 @@ body.compact .tw td { font-size: 12.5px; }
   </section>
 
   <section class="view" id="v-trade" hidden>
-    <div><h2>Trades</h2><p class="lede">Pick two teams and the players and picks each sends. Both rosters are re-simulated week by week, so a 2-for-1 is judged by what each lineup actually scores. Picks add their value on top.</p></div>
+    <div><h2>Trades</h2><p class="lede">Pick two teams and the players and picks each sends. Both rosters are re-simulated week by week, so a 2-for-1 is judged by what each lineup actually scores. Draft picks contribute future value only; a contender should review both scales before trading draft capital.</p></div>
     <div class="panel"><h3>Trade finder</h3>
       <div class="controls">
         <label class="fl">Goal <select id="fGoal"><option value="mine">My mode</option><option value="contender">Win now</option><option value="rebuilder">Build for the future</option></select></label>
@@ -400,11 +400,11 @@ body.compact .tw td { font-size: 12.5px; }
       <h3>Opportunity</h3>
       <p>Return timing comes from about 2,500 absences since 2012: how many games players listed Out with each injury type actually missed. IR means at least four games; torn ACLs and Achilles end the season. A player is gaining when a teammate at his position who held a real role is out, and at risk once that teammate is likely back.</p>
       <h3>Picks</h3>
-      <p>Each slot's value is the average lineup value that players taken there produced in their first three seasons, scored in this league's format. Slots that rest on few distinct players, like 1.01, are pulled toward a smooth curve across all slots, so a few great or terrible classes don't set the price. Picks add their value directly in trades rather than through the lineup simulation. Career years four and five use provisional 80% and 65% multipliers on the third-year outcome; the saved slot curves do not contain observed years four and five.</p>
+      <p>Each slot's value is the average lineup value that players taken there produced in their first three seasons, scored in this league's format. Slots that rest on few distinct players, like 1.01, are pulled toward a smooth curve across all slots, so a few great or terrible classes don't set the price. Picks add future/rebuilder value directly in trades and have zero contender value; they cannot score current-season lineup points. Career years four and five retain the original provisional 100% and 95% multipliers on the third-year outcome, not measured outcomes. The reconstructed sample was insufficient to validate a replacement curve.</p>
       <h3>Season simulator</h3>
       <p>The rest of the regular season is played 6,000 times on the league's real schedule from Sleeper. Each team's weekly score is its projected lineup (the same week-by-week simulation as everything else), nudged a quarter of the way toward how it has actually scored, plus team-level uncertainty and the league's own week-to-week spread. Ties in record break on points for. In CTESPN the three division winners and the next two best records make the playoffs and are seeded 1 to 5 by record; the sixth seed is the most points for among everyone else. The projected 2027 rookie draft order is the reverse of the final regular-season standings, so it doesn't account for playoff results or lotteries.</p>
       <h3>Team rankings</h3>
-      <p>Now value adds up contender values of each roster's players and picks. Future value adds up rebuilder values of players and picks, so draft capital counts toward a team's future; Future w/o picks leaves picks out. The raw totals can't be compared with each other: each scale tops out at 10,000 separately, and picks are worth far more to rebuilders, so every team's future total runs higher. The now and future indexes put each team against the league average (100), and Direction is future index minus now index: positive teams are built for later, negative teams for now.</p>
+      <p>Now value adds up contender values of each roster's players only. Future value adds up rebuilder values of players and picks, so draft capital counts toward a team's future; Future w/o picks leaves picks out. The raw totals can't be compared with each other: each scale tops out at 10,000 separately, and draft picks count only toward future value. The now and future indexes put each team against the league average (100), and Direction is future index minus now index: positive teams are built for later, negative teams for now.</p>
       <h3>Trends</h3>
       <p>A player is trending up when his last three full games beat his earlier games by 5 or more points of target share (carry share for RBs) or 10 or more points of snap share, and down for the reverse. New opportunity lists players whose teammate at the position is out, or whose role just jumped, ranked by the size of the change, so a backup who suddenly starts ranks above a star who added a few targets.</p>
       <h3>Your league</h3>
@@ -708,7 +708,7 @@ function slotVal(overall, y) {
   let v;
   if (x >= SL.length) { const last = at(SL.length), f = Math.pow(0.55, (x - SL.length) / 12); v = [last[0] * f, last[1] * f]; }
   else { const lo = Math.floor(x), fr = x - lo, a = at(lo), b = at(lo + 1); v = [a[0] + (b[0] - a[0]) * fr, a[1] + (b[1] - a[1]) * fr]; }
-  return [v[0] / M.scaleC * L.scaleC, v[1] / M.scaleR * L.scaleR];
+  return [0, v[1] / M.scaleR * L.scaleR];
 }
 function buildPicks() {
   const n = L.teams.length, owner = new Map();
@@ -726,7 +726,7 @@ function buildPicks() {
   L.teams.forEach(t => { t.picks = L.picks.filter(k => k.o === t.name).map(k => k.id); });
 }
 const isPick = id => L.pickById.has(id);
-const pickVal = (k, mode) => mode === 'contender' ? k.c : k.rb;
+const pickVal = (k, mode) => mode === 'contender' ? 0 : k.rb;
 const slotLabel = k => k.season === 2027 ? `~${k.round}.${String(Math.max(1, Math.min(L.teams.length, Math.round(k.exp)))).padStart(2, '0')}` : 'avg slot';
 
 // ---------- league trades ----------
@@ -1218,7 +1218,7 @@ function evalSide(name, out, inn, partner) {
   return {t, d, c: sc.net, r: sr.net, sc: sc.s, sr: sr.s, mine: t.mode === 'contender' ? sc.net : sr.net,
           own: t.mode === 'contender' ? sc.s : sr.s, G: t.mode === 'contender' ? sc.G : sr.G, L: t.mode === 'contender' ? sc.L : sr.L,
           adjustment: t.mode === 'contender' ? sc.amount : sr.amount, direction, dropped:moved.dropped, overflow:moved.overflow,
-          rawC:sc.rawNet, rawR:sr.rawNet, rawOwn:t.mode === 'contender' ? sc.rawNet : sr.rawNet};
+          pickFuture:kv(inK,'rebuilder')-kv(outK,'rebuilder'), rawC:sc.rawNet, rawR:sr.rawNet, rawOwn:t.mode === 'contender' ? sc.rawNet : sr.rawNet};
 }
 const scaleRow = (label, v) => {
   const w = Math.abs(v) / 2, left = v >= 0 ? 50 : 50 - w;
@@ -1231,6 +1231,7 @@ function verdictCard(res) {
     <div class="big ${v >= 10 ? 'num-good' : v <= -10 ? 'num-bad' : ''}">${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(Math.round(v))}</div>
     <div class="mut" style="font-size:12px">trade score for their mode, −100 to +100</div>
     ${scaleRow('Contender scale', res.sc)}${scaleRow('Rebuilder scale', res.sr)}
+    <div class="row mut"><span>Future draft capital gained / lost (raw)</span><span>${sgv(res.pickFuture)}</span></div>
     <div class="row mut"><span>Value sent / received</span><span>${f0(res.L)} / ${f0(res.G)}</span></div>
     ${res.direction ? `<div class="row mut"><span>Personal trade guardrail (10%)</span><span>${sgv(res.adjustment)}</span></div>` : ''}
     <div class="row mut"><span>Net value, their mode${res.direction ? ' (adjusted)' : ''}</span><span>${sgv(res.mine)}</span></div>
@@ -1328,6 +1329,7 @@ async function findTrades() {
   const goal = document.getElementById('fGoal').value === 'mine' ? me.mode : document.getElementById('fGoal').value;
   const want = document.getElementById('fPos').value, partner = document.getElementById('fTeam').value;
   const maxSend = +document.getElementById('fMax').value, usePicks = document.getElementById('fPicks').checked;
+  if (goal === 'contender' && usePicks) { out.innerHTML = '<p class="empty">Picks have future value only. Turn off picks for contender suggestions, or choose the rebuilder goal. Use the manual calculator to compare both scales.</p>'; fBusy=false; btn.disabled=false; return; }
   const [lo, hi] = ({exact: [0.97, 1.03], even: [0.95, 1.08], over: [0.95, 1.2], under: [0.85, 1.05]})[document.getElementById('fFair').value];
   const others = L.teams.filter(t => t.name !== ME && (!partner || t.name === partner));
   const mv = a => a.k ? a.k.mv : a.p.mv;
@@ -1337,7 +1339,7 @@ async function findTrades() {
     await ensureVals(ME, true); if (L.id !== lid || guardVersion !== finderVersion) return;
     // what I can send: anything the market prices, cheapest to my lineup per market dollar first
     const myAssets = me.roster.map(id => P[byId.get(id)]).filter(p => p && p.mv > 0).map(p => ({id: p.id, p, cost: Math.max(0, valToM(ME, p, goal) || 0)}))
-      .concat(usePicks ? me.picks.map(id => L.pickById.get(id)).filter(k => k && k.mv > 0).map(k => ({id: k.id, k, cost: pickVal(k, goal)})) : [])
+      .concat(usePicks && goal !== 'contender' ? me.picks.map(id => L.pickById.get(id)).filter(k => k && k.mv > 0).map(k => ({id: k.id, k, cost: pickVal(k, goal)})) : [])
       .sort((a, b) => mv(b) / (b.cost + 150) - mv(a) / (a.cost + 150));
     const cands = [], seen = new Set();
     for (const t of others) {
@@ -1469,14 +1471,14 @@ document.querySelectorAll('#calcMode button').forEach(b => b.addEventListener('c
 }));
 
 // ---------- team value vs the league ----------
-// now = contender values of players and picks; fut = rebuilder values of players and picks; futNP = players only.
+// now = contender values of players only; fut = rebuilder values of players and picks; futNP = players only.
 // Index: 100 = league average, so now and future can be compared directly (raw totals can't: the two scales are
 // set separately and picks count far more for rebuilders).
 function teamVals(t) {
   const ps = t.roster.map(id => P[byId.get(id)]).filter(Boolean), ks = t.picks.map(id => L.pickById.get(id)).filter(Boolean);
   const plC = ps.reduce((a, p) => a + (p.c || 0), 0), plR = ps.reduce((a, p) => a + (p.rb || 0), 0);
-  const kc = ks.reduce((a, k) => a + (k.c || 0), 0), kr = ks.reduce((a, k) => a + (k.rb || 0), 0);
-  return {now: plC + kc, fut: plR + kr, futNP: plR, kr};
+  const kr = ks.reduce((a, k) => a + (k.rb || 0), 0);
+  return {now: plC, fut: plR + kr, futNP: plR, kr};
 }
 function leagueIdx() {
   const v = new Map(L.teams.map(t => [t.name, teamVals(t)])), avg = k => [...v.values()].reduce((a, x) => a + x[k], 0) / v.size || 1;
@@ -1510,7 +1512,7 @@ function renderLeague() {
     <div><h2>${esc(L.name)}</h2></div>
     <div class="tw"><table data-key="league"><thead><tr><th>Team</th><th>Record</th><th>Points for</th><th class="l">Division</th><th>Projected record</th><th>Playoffs</th><th>Win division</th><th>Top seed</th><th>Projected seed</th><th>Rest of 2026 pts</th><th>Playoff lineup</th><th class="l">Mode</th><th>Now value</th><th>Future value</th><th>Future rank</th><th>Future w/o picks</th><th>Now index</th><th>Future index</th><th>Direction</th><th>Pick value</th><th>Core age</th></tr></thead>
     <tbody>${rows.map(r => `<tr>${teamCell(r.t.name)}<td data-v="${r.t.w + r.t.tie / 2}">${r.t.w}-${r.t.l}${r.t.tie ? '-' + r.t.tie : ''}</td><td>${f1(r.t.pf)}</td><td class="l">${esc(r.t.divName || '—')}</td><td data-v="${r.t.sim.expW.toFixed(2)}">${f1(r.t.sim.expW)}-${f1(r.t.sim.expL)}</td><td data-v="${r.t.sim.pPO}" ${tipA(L.pfSpot && L.divs ? `Division ${pct(r.t.sim.pDiv)} · points-for spot ${pct(r.t.sim.pPF)}` : '')}><b>${pct(r.t.sim.pPO)}</b></td><td data-v="${r.t.sim.pDiv || 0}">${L.divs ? pct(r.t.sim.pDiv) : '—'}</td><td data-v="${r.t.sim.p1}">${pct(r.t.sim.p1)}</td><td data-v="${r.t.sim.expRank}">${r.t.sim.expRank.toFixed(1)}</td><td>${f0(r.t.projRos)}</td><td data-v="${playoffLineup(r.t) ?? -1}" ${tipA('Best lineup, average points a week in weeks 15 to 17: ' + (poRank(r.t) ? ord(poRank(r.t)) + ' of ' + n : '—'))}>${f1(playoffLineup(r.t))}</td><td class="l">${modeChip(r.t.mode)}</td><td>${f0(r.now)}</td><td><b>${f0(r.fut)}</b></td><td>${futRank.indexOf(r.t.name) + 1}</td><td>${f0(LI.get(r.t.name).futNP)}</td><td data-v="${LI.get(r.t.name).iNow.toFixed(1)}">${f0(LI.get(r.t.name).iNow)}</td><td data-v="${LI.get(r.t.name).iFut.toFixed(1)}">${f0(LI.get(r.t.name).iFut)}</td><td data-v="${LI.get(r.t.name).dir.toFixed(1)}" ${tipA('Future index minus now index: positive = built for later, negative = built for now')}>${dirTxt(LI.get(r.t.name).dir)}</td><td>${f0(r.kr)}</td><td>${r.age ? r.age.toFixed(1) : '—'}</td></tr>`).join('')}</tbody></table></div>
-    <div class="legend"><span>Now value: contender values of players and picks</span><span>Future value: rebuilder values of players plus picks</span><span>Index: 100 = league average, so now and future compare directly</span><span>Direction: future index minus now index</span><span>${si.weeksLeft ? `Simulated ${si.weeksLeft} regular-season weeks left, 6,000 times` : 'Regular season complete'}</span>${L.pfSpot && L.divs ? '<span>Playoffs: 3 division winners and the next 2 best records, seeded 1-5 by record; seed 6 is the most points for among the rest</span>' : ''}</div>
+    <div class="legend"><span>Now value: contender values of players only</span><span>Future value: rebuilder values of players plus picks</span><span>Index: 100 = league average, so now and future compare directly</span><span>Direction: future index minus now index</span><span>${si.weeksLeft ? `Simulated ${si.weeksLeft} regular-season weeks left, 6,000 times` : 'Regular season complete'}</span>${L.pfSpot && L.divs ? '<span>Playoffs: 3 division winners and the next 2 best records, seeded 1-5 by record; seed 6 is the most points for among the rest</span>' : ''}</div>
     <div class="panel"><h3>Playoff seed odds</h3>
       ${isCompact() ? heatStrip(rows.map(r => { const mx = r.t.sim.rankP.indexOf(Math.max(...r.t.sim.rankP));
           return {title: `<button type="button" class="tname" data-team="${esc(r.t.name)}">${esc(r.t.label)}</button>`, meta: `playoffs ${pct(r.t.sim.pPO)} · most likely seed ${mx + 1}`, p: r.t.sim.rankP, tip: esc(r.t.label) + ' seed'}; }), n, k => k + 1, L.pfSpot && L.divs ? 'Chance (%) of each seed: 1-5 by record (division winners guaranteed a spot), 6 most points for' : 'Chance (%) of each seed') :
@@ -1537,7 +1539,7 @@ function renderPicks() {
   const firsts = L.picks.filter(k => k.season === 2027 && k.round === 1).sort((a, b) => a.exp - b.exp);
   
   document.getElementById('v-picks').innerHTML = `
-    <div><h2>Rookie picks</h2></div>
+    <div><h2>Rookie picks</h2><p class="lede">Draft capital is future value only. Contender value is zero; market value remains separate.</p></div>
     <div class="panel"><h3>Projected 2027 draft order</h3>
       ${isCompact() ? heatStrip(firsts.map(k => ({title: `<button type="button" class="tname" data-team="${esc(k.orig)}">${esc((L.teamBy.get(k.orig) || {}).label || k.orig)}</button>`,
           meta: `${k.o !== k.orig ? `owned by ${esc(k.o)} · ` : ''}expected 1.${String(Math.round(k.exp)).padStart(2, '0')} · top 3 ${pct(k.slotP.slice(0, 3).reduce((a, b) => a + b, 0))}`, p: k.slotP, tip: esc(k.orig)})), n, k => k + 1, 'Chance (%) of each first-round pick, 1.01 to 1.' + String(n).padStart(2, '0')) :
@@ -2001,7 +2003,7 @@ function renderStudy() {
       <div class="panel"><h3>Who goes at each slot</h3>
         <div class="tw tall"><table><thead><tr><th>Slot</th><th class="l">Positions taken</th><th>2027 pick value C / R</th><th class="l">Most taken there, by class</th></tr></thead>
         <tbody>${rSel.map(s => { const v = studySlot.get(s.slot); return `<tr><td><b>${s.slot}</b></td><td class="l">${mixBar(s.mix)}</td><td>${v ? `${f0(v.c27)} / ${f0(v.r27)}` : '—'}</td><td class="who">${whoCell(s.who)}</td></tr>`; }).join('')}</tbody></table></div>
-        <div class="legend"><span>Positions:</span>${STP.map(p => `<span>${posSw(p)}${p}</span>`).join('')}<span>Name dot = that player's tier</span><span>Pick value is on the War Room 0 to 10,000 scale (contender / rebuilder)</span></div></div>
+        <div class="legend"><span>Positions:</span>${STP.map(p => `<span>${posSw(p)}${p}</span>`).join('')}<span>Name dot = that player's tier</span><span>Pick value is on the War Room 0 to 10,000 scale (zero contender / future value)</span></div></div>
     </div>
 
     <div class="sec"><div class="hd"><h3><span class="num">3</span>By position</h3>${seg('sPos', [['cmp', 'Compare'], ...STP.map(p => [p, p])], sState.pos)}</div>
