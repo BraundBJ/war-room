@@ -1,0 +1,42 @@
+{
+  "scope": "career-year realized production, not market prices; equal class weighting; preset models; not independent league samples",
+  "results": [
+    {
+      "career_year": 1,
+      "test_classes": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "rows": 180,
+      "round_baseline_mae": 7.800404887160254,
+      "iso_mae": 6.420464970560255,
+      "blend50_mae": 6.70332510446855
+    },
+    {
+      "career_year": 2,
+      "test_classes": [
+        2022,
+        2023,
+        2024
+      ],
+      "rows": 108,
+      "round_baseline_mae": 12.4671482268684,
+      "iso_mae": 10.8254691091024,
+      "blend50_mae": 11.498798500737289
+    },
+    {
+      "career_year": 3,
+      "test_classes": [
+        2023
+      ],
+      "rows": 36,
+      "round_baseline_mae": 19.01905052346656,
+      "iso_mae": 19.045752474416627,
+      "blend50_mae": 18.850570647410528
+    }
+  ],
+  "limitations": "Only 2+ completed training classes required, so early folds are exploratory. Year 4\u20135 may have no eligible tests. Unknown records are not automatically busts. No deployment."
+}
