@@ -1,7 +1,7 @@
 name: Valuation overhaul preview (no deployment)
 on:
   push:
-    branches: [valuation-overhaul]
+    branches: [valuation-overhaul, valuation-future-picks]
   pull_request:
     branches: [main]
     paths: ['pipeline/**', 'site/**', 'run.sh', '.github/workflows/valuation-preview.yml']
@@ -13,7 +13,7 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 170
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -44,7 +44,24 @@ jobs:
           python - <<'PY'
           import json, math, pandas as pd
           d=json.load(open('work/site/data.json'))
-          assert d['meta']['modelVersion']=='valuation-v3'
+          assert d['meta']['modelVersion'] in ('valuation-v3','valuation-v4')
+          if d['meta']['modelVersion']=='valuation-v4':
+              assert len(d['picks'])==108
+              assert all(p['c']==0 and math.isfinite(p['rb']) and p['rb']>=0 for p in d['picks'])
+              assert any(p['rb']>0 for p in d['picks'])
+              for year in (27,28,29):
+                  vals=[s[f'r{year}'] for s in d['slots']]
+                  assert all(math.isfinite(v) and v>=0 for v in vals)
+                  assert all(a>=b for a,b in zip(vals,vals[1:]))
+                  assert all(s[f'c{year}']==0 for s in d['slots'])
+              assert all(abs(sum(p['slotP'])-1)<0.02 for p in d['picks'])
+              assert all(abs(float(d['meta']['wR'][str(h)])-w/3.9)<1e-3 for h,w in enumerate([0,.3,.8,1,1,.8]))
+              legacy=json.load(open('data/slot_curves.json'))['slots']
+              for i,s in enumerate(d['slots']):
+                  assert s['slot']==legacy[i]['slot']
+                  v=[legacy[i][k] for k in ('y1','y2','y3')]
+                  assert abs(s['r27']-round(sum(a*b for a,b in zip(v+[v[-1],v[-1]*.95],[.3,.8,1,1,.8]))/3.9*d['meta']['scaleR']))<=1
+              print('Legacy curve and weights retained; pick contender values zero; current replacement PPG',d['meta']['repl'])
           assert len(d['players'])>300 and len(d['teams'])==12
           assert max(max(p['c'],p['rb']) for p in d['players'])==10000
           for p in d['players']:
@@ -57,6 +74,17 @@ jobs:
           print(json.dumps(audit,indent=2))
           print(b.to_string(index=False))
           PY
+      - name: Browser QA and original production comparison on this exact build
+        if: github.ref_name == 'valuation-future-picks' || github.head_ref == 'valuation-future-picks'
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory public >/tmp/qa-http.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/index.html -o /dev/null && break; sleep 1; done
+          node tests/browser-smoke.cjs
+          mkdir -p preview/work/site
+          cp work/site/data.json preview/work/site/data.json
+          python3 tests/compare-preview.py
       - uses: actions/upload-artifact@v4
         if: success()
         with:
