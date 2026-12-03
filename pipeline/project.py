@@ -116,6 +116,20 @@ LAST_T = {0: LAST_FULL, 1: LAST_FULL - 1, 2: LAST_FULL - 2, 3: LAST_FULL - 3}
 reg_kw = dict(max_iter=300, learning_rate=0.05, max_leaf_nodes=15, min_samples_leaf=25, l2_regularization=1.0,
               monotonic_cst=MONO)
 
+# Early historical folds can contain all-missing or constant columns.
+# Select features using the training fold alone, preserving monotonic constraints.
+class FoldModel:
+    def __init__(self, cls, train, y, sample_weight):
+        self.cols = [c for c in FEATS if train[c].nunique(dropna=True) > 1]
+        if not self.cols:
+            raise ValueError("No informative features in training fold")
+        kw = dict(reg_kw, monotonic_cst=[MONO[FEATS.index(c)] for c in self.cols])
+        self.model = cls(**kw).fit(train[self.cols], y, sample_weight=sample_weight)
+    def predict(self, frame):
+        return self.model.predict(frame[self.cols])
+    def predict_proba(self, frame):
+        return self.model.predict_proba(frame[self.cols])
+
 cv_rows, preds = [], []
 cur = X[X.season == CUR].copy()
 OOF_ROWS = []
@@ -154,8 +168,8 @@ for pos in POS:
             if len(a) < 100 or past[f"q{h}"].nunique() < 2 or s < 2015:
                 continue
             fw = 0.5 ** ((s - 1 - h - past.season) / 6)
-            m = HistGradientBoostingRegressor(**reg_kw).fit(a[FEATS], a[f"y{h}"], sample_weight=fw[a.index])
-            c = HistGradientBoostingClassifier(**reg_kw).fit(past[FEATS], past[f"q{h}"], sample_weight=fw)
+            m = FoldModel(HistGradientBoostingRegressor, a[FEATS], a[f"y{h}"], sample_weight=fw[a.index])
+            c = FoldModel(HistGradientBoostingClassifier, past[FEATS], past[f"q{h}"], sample_weight=fw)
             raw_pred = pd.Series(m.predict(b[FEATS]), index=b.index)
             qpred = c.predict_proba(b[FEATS])[:, 1]
             # Calibrate using only previous folds whose outcomes are known at this date.
@@ -172,7 +186,7 @@ for pos in POS:
             partial_games = past.loc[past[f"q{h}"] == 0, f"g{h}"].mean()
             expected_games = qpred * healthy_games + (1 - qpred) * partial_games
             # Direct games challenger (includes zero and partial seasons).
-            gm_model = HistGradientBoostingRegressor(**reg_kw).fit(past[FEATS], past[f"g{h}"], sample_weight=fw)
+            gm_model = FoldModel(HistGradientBoostingRegressor, past[FEATS], past[f"g{h}"], sample_weight=fw)
             direct_games = np.clip(gm_model.predict(b[FEATS]), 0, REST if h == 0 else 17)
             r = REPLACEMENT[s][pos]
             sd_fold = max(0.5, sd_fold)
@@ -183,7 +197,7 @@ for pos in POS:
             baseline = b.e_ppg.combine_first(b.p1_ppg).fillna(0)
             baseline_value = (baseline - r).clip(lower=0) * expected_games
             target = past[f"g{h}"] * (past[f"actual_ppg{h}"] - r).clip(lower=0)
-            dm = HistGradientBoostingRegressor(**reg_kw).fit(past[FEATS], target, sample_weight=fw)
+            dm = FoldModel(HistGradientBoostingRegressor, past[FEATS], target, sample_weight=fw)
             direct_value = np.maximum(0, dm.predict(b[FEATS]))
             option = sd_fold * norm.pdf(z) + (pred - r) * norm.cdf(z)
             old_formula = qpred * healthy_games * option
@@ -219,8 +233,8 @@ for pos in POS:
                         "r2_ppg": round(r2, 3), "r2_calibrated": round(r2_cal, 3), "slope": round(slope, 3), "auc_healthy": round(auc, 3),
                         "resid_sd": round(res.std(), 2), "games_if_healthy": round(games_q, 2)})
         # final fit and 2026 prediction
-        m = HistGradientBoostingRegressor(**reg_kw).fit(healthy[FEATS], healthy[f"y{h}"], sample_weight=w[healthy.index])
-        c = HistGradientBoostingClassifier(**reg_kw).fit(tr[FEATS], tr[f"q{h}"], sample_weight=w[tr.index])
+        m = FoldModel(HistGradientBoostingRegressor, healthy[FEATS], healthy[f"y{h}"], sample_weight=w[healthy.index])
+        c = FoldModel(HistGradientBoostingClassifier, tr[FEATS], tr[f"q{h}"], sample_weight=w[tr.index])
         cp = cur[cur.pos == pos].copy()
         if h == 0:
             # rest of 2026: a teammate whose injury is season-ending is gone, so project as if absent

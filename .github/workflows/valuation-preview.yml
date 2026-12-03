@@ -69,3 +69,5 @@ jobs:
             work/stats/proj/valuation_validation.json
             work/stats/proj/valuation_validation.csv
             work/stats/proj/valuation_oof.parquet
+            work/stats/proj/rookie_outcomes.csv
+            work/stats/proj/rookie_validation.csv

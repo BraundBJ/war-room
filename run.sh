@@ -81,6 +81,7 @@ python3 injury_returns.py raw features.parquet "$R/players_nfl.json" "$IDS" proj
 python3 week_proj.py predict proj raw/games.csv "$R/players_nfl.json" "$IDS"
 python3 project.py features.parquet raw/players.csv proj
 python3 valuation_validation.py proj/valuation_oof.parquet proj
+python3 rookie_validation.py features.parquet raw/players.csv proj
 python3 extend_horizons.py features.parquet raw/players.csv proj/projections_2026.csv
 python3 -W ignore age_cliffs.py raw proj/projections_2026.csv
 python3 value.py proj/projections_2026.csv features.parquet "$IDS" "$R/league_${L}_rosters.json" "$R/league_${L}_users.json" proj/actual_values.csv

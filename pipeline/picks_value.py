@@ -6,7 +6,7 @@
    in proportion to how few distinct players a slot rests on (1.01 is about four per class), and
    kept from rising with pick number.
 2. Pick values: a 2027 pick's rookie plays 2027-2031 (horizons 1-5), a 2028 pick 2028-2031, a 2029
-   pick 2029-2031. Career years 4-5 hold the year-3 level (5% off in year 5). Weighted by the same
+   pick 2029-2031. Career years 4-5 use provisional aggregate attrition multipliers (80%, 65%). Weighted by the same
    contender / rebuilder season weights as players, through 2031.
 3. Slots: 2027 picks use a simulated finish (points for so far + projected rest-of-season lineup
    points, with noise; worst team picks first). 2028 and 2029 picks average over all twelve slots.
@@ -53,7 +53,8 @@ if curve is None:
   p = p[p.draft_id.isin(share[share >= 0.8].index) & p.is_rookie & p.rookie_class.between(2019, 2023)].copy()
   p["pick"] = p.pick_no
   p["pos"] = p.position.where(p.position.isin(["QB", "RB", "WR", "TE"]), p.pos)
-  q = s[s.qual].set_index(["player_id", "season"])
+  # Include partial seasons when original draft-level inputs are available.
+  q = s.set_index(["player_id", "season"])
   for k in (1, 2, 3):
       idx = pd.MultiIndex.from_arrays([p.gsis_id, p.rookie_class + k - 1])
       got = q.reindex(idx)
