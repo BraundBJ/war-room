@@ -1,19 +1,19 @@
-name: Independent rookie study (no deployment)
+name: Historical Sleeper expansion (no deployment)
 on:
   push:
-    branches: [rookie-study-rebuild]
-    paths: ['rebuilt/*.py', '.github/workflows/rookie-rebuild.yml']
+    branches: [rookie-historical-expansion]
+    paths: ['rebuilt/*.py', 'rebuilt/historical_seeds.csv', '.github/workflows/rookie-rebuild.yml']
   workflow_dispatch:
 permissions:
   contents: write
 concurrency:
-  group: rookie-study-rebuild
+  group: rookie-historical-expansion
   cancel-in-progress: false
 jobs:
   research:
-    if: github.ref == 'refs/heads/rookie-study-rebuild'
+    if: github.ref == 'refs/heads/rookie-historical-expansion'
     runs-on: ubuntu-latest
-    timeout-minutes: 100
+    timeout-minutes: 135
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -35,9 +35,9 @@ jobs:
       - name: Collect and archive draft selections
         run: |
           set -e
-          python -u rebuilt/crawl.py --seed-league 1313707182407024640 --seed-league 289646328504385536 --seed-league 198946952535085056 --seed-league 862818439088189440 --seed-league 994041566085910528 --user-seasons 2017,2018,2019,2020,2021,2022,2023,2024,2025,2026 --target 5000 --rate 240 --batch 80 --max-minutes 60 --db /tmp/rookie-crawl.db
+          python -u rebuilt/crawl.py --seed-draft-file rebuilt/historical_seeds.csv --user-seasons 2017,2018,2019,2020,2021,2022,2023,2024,2025,2026 --target 8000 --rate 120 --batch 60 --max-minutes 90 --db /tmp/rookie-crawl.db
           python rebuilt/export.py /tmp/rookie-crawl.db rebuilt/results/picks.csv.gz
-          printf 'run=%s\ncommit=%s\nseeds=1313707182407024640,289646328504385536,198946952535085056,862818439088189440,994041566085910528\nrate=240\ntarget=5000\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > rebuilt/results/provenance.txt
+          printf 'run=%s\ncommit=%s\nseeds=rebuilt/historical_seeds.csv\nrate=120\ntarget=8000\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > rebuilt/results/provenance.txt
       - name: Recompute outcomes and validate candidate curves
         run: |
           python rebuilt/analyze.py /tmp/rookie-nfl rebuilt/results/picks.csv.gz rebuilt/results
@@ -60,10 +60,10 @@ jobs:
         if: always()
         run: |
           set -e
-          test "$GITHUB_REF" = refs/heads/rookie-study-rebuild
+          test "$GITHUB_REF" = refs/heads/rookie-historical-expansion
           test -s rebuilt/results/picks.csv.gz || exit 0
           (cd rebuilt/results && find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
           git add rebuilt/results
           if git diff --cached --quiet; then exit 0; fi
           git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Archive independent rookie sample and research outputs"
-          git push origin HEAD:refs/heads/rookie-study-rebuild
+          git push origin HEAD:refs/heads/rookie-historical-expansion

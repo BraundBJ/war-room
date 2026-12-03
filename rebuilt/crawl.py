@@ -177,6 +177,7 @@ def main():
     ap.add_argument("--db", default="sleeper_rookie.db")
     ap.add_argument("--seed-user", action="append", default=[])
     ap.add_argument("--seed-league", action="append", default=[])
+    ap.add_argument("--seed-draft-file", help="CSV with draft_id column; resolve draft to a league")
     ap.add_argument("--user-seasons", default="2024,2022,2019",
                     help="seasons to list each user's leagues for")
     ap.add_argument("--target", type=int, default=50000,
@@ -202,7 +203,15 @@ def main():
         if not u:
             sys.exit(f"Sleeper user '{name}' not found.")
         db.execute("INSERT OR IGNORE INTO users(user_id) VALUES (?)", (u["user_id"],))
-    for lid in a.seed_league:
+    if a.seed_draft_file:
+        import csv
+        with open(a.seed_draft_file) as f:
+            for row in csv.DictReader(f):
+                d = get("/draft/" + row["draft_id"], lim)
+                if d and d.get("league_id"):
+                    a.seed_league.append(str(d["league_id"]))
+        print("Resolved seed league count:", len(set(a.seed_league)), flush=True)
+    for lid in sorted(set(a.seed_league)):
         lg = get(f"/league/{lid}", lim)
         if not lg:
             print("Seed unavailable:", lid, flush=True)
@@ -281,7 +290,7 @@ def main():
 
         # 4. members of qualifying leagues -> new users
         rows = db.execute("""SELECT league_id FROM leagues WHERE qualifies=1 AND users_done=0
-            ORDER BY season DESC LIMIT ?""", (a.batch,)).fetchall()
+            ORDER BY season ASC, league_id LIMIT ?""", (a.batch,)).fetchall()
         if rows:
             ids = [r[0] for r in rows]
             for lid, members in zip(ids, run_batch(pool, lambda i: get(f"/league/{i}/users", lim), ids)):
@@ -295,7 +304,7 @@ def main():
             continue
 
         # 5. list leagues for pending users
-        rows = db.execute("SELECT user_id FROM users WHERE done=0 LIMIT ?",
+        rows = db.execute("SELECT user_id FROM users WHERE done=0 ORDER BY user_id LIMIT ?",
                           (max(1, a.batch // len(user_seasons)),)).fetchall()
         if not rows:
             print("Ran out of users to explore. Add more seeds to continue.")
