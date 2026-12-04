@@ -1,4 +1,4 @@
-<title>Dynasty War Room</title>
+<title>The Braundculator</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -290,7 +290,7 @@ body.compact .tw td { font-size: 12.5px; }
 <header class="top">
   <div class="wrap">
     <div class="bar">
-      <h1 class="brand">War Room<small id="asof">2026 season</small></h1>
+      <h1 class="brand">The Braundculator<small id="asof">2026 season</small></h1>
       <div class="picker">
         <button type="button" class="lgbtn" id="lgBtn" aria-expanded="false" aria-controls="lgPanel"><span class="mut">League</span> <b id="lgName">…</b> ▾</button>
         <label for="viewTeam">Viewing as <select id="viewTeam"></select></label>
@@ -2004,7 +2004,7 @@ function renderStudy() {
       <div class="panel"><h3>Who goes at each slot</h3>
         <div class="tw tall"><table><thead><tr><th>Slot</th><th class="l">Positions taken</th><th>2027 pick value C / R</th><th class="l">Most taken there, by class</th></tr></thead>
         <tbody>${rSel.map(s => { const v = studySlot.get(s.slot); return `<tr><td><b>${s.slot}</b></td><td class="l">${mixBar(s.mix)}</td><td>${v ? `${f0(v.c27)} / ${f0(v.r27)}` : '—'}</td><td class="who">${whoCell(s.who)}</td></tr>`; }).join('')}</tbody></table></div>
-        <div class="legend"><span>Positions:</span>${STP.map(p => `<span>${posSw(p)}${p}</span>`).join('')}<span>Name dot = that player's tier</span><span>Pick value is on the War Room 0 to 10,000 scale (zero contender / future value)</span></div></div>
+        <div class="legend"><span>Positions:</span>${STP.map(p => `<span>${posSw(p)}${p}</span>`).join('')}<span>Name dot = that player's tier</span><span>Pick value is on the Braundculator 0 to 10,000 scale (zero contender / future value)</span></div></div>
     </div>
 
     <div class="sec"><div class="hd"><h3><span class="num">3</span>By position</h3>${seg('sPos', [['cmp', 'Compare'], ...STP.map(p => [p, p])], sState.pos)}</div>
