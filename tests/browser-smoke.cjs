@@ -11,17 +11,12 @@ const assert = require('node:assert/strict');
   const response=await page.goto('http://127.0.0.1:8765/index.html#trade'); assert.equal(response.status(),200); console.log('page title',await page.title());
   await page.waitForFunction(()=>document.querySelectorAll('#tA option').length===12);
   await page.waitForSelector('#verdicts .verdict',{timeout:120000});
-  assert.equal(await page.locator('#tradeGuardrail').isChecked(),true);
+  assert.equal(await page.locator('#tradeGuardrail').count(),0);
   const before=await page.locator('#verdicts').innerText();
-  assert.match(before,/Personal trade guardrail/);
+  assert.doesNotMatch(before,/Personal trade guardrail|\(adjusted\)/);
   assert.ok(!/NaN|Infinity/.test(before));
   await page.locator('#tradeOddsBtn').click();
   assert.ok(!/NaN|Infinity/.test(await page.locator('#tradeOddsOut').innerText()));
-  await page.evaluate(()=>location.hash='method'); await page.locator('#tradeGuardrail').uncheck(); await page.evaluate(()=>location.hash='trade'); await page.locator('#verdicts').waitFor({state:'visible'});
-  const after=await page.locator('#verdicts').innerText();
-  assert.doesNotMatch(after,/Personal trade guardrail/);
-  assert.notEqual(before,after);
-  await page.evaluate(()=>location.hash='method'); await page.locator('#tradeGuardrail').check(); await page.evaluate(()=>location.hash='trade'); await page.locator('#verdicts').waitFor({state:'visible'});
   const teams=await page.locator('#tA option').evaluateAll(os=>os.map(o=>o.value).filter(v=>v!=='BraundJB'));
   await page.locator('#tA').selectOption(teams[0]);await page.locator('#tB').selectOption(teams[1]);
   await page.locator('#lA input').first().check();await page.locator('#lB input').first().check();
@@ -37,9 +32,8 @@ const assert = require('node:assert/strict');
    if(tab==='picks'){const rows=page.locator('table[data-key="allpicks"] tbody tr'); assert.ok(await rows.count()>0); const vals=await rows.evaluateAll(rs=>rs.map(r=>[r.cells[4].textContent,r.cells[5].textContent])); assert.ok(vals.every(([c,r])=>Number(c.replaceAll(',',''))===0 && Number.isFinite(Number(r.replaceAll(',',''))) && Number(r.replaceAll(',',''))>=0)); assert.ok(vals.some(([,r])=>Number(r.replaceAll(',',''))>0)); }
   }
   await page.evaluate(()=>location.hash='trade');await page.waitForFunction(()=>!document.getElementById('v-trade').hidden);
-  await page.evaluate(()=>location.hash='method'); await page.locator('#tradeGuardrail').uncheck(); await page.evaluate(()=>location.hash='trade'); await page.locator('#verdicts').waitFor({state:'visible'});
   await page.reload();await page.waitForFunction(()=>document.querySelectorAll('#tA option').length===12);
-  assert.equal(await page.locator('#tradeGuardrail').isChecked(),false);
+  assert.equal(await page.locator('#tradeGuardrail').count(),0);
   await page.close();
   console.log('passed',viewport);
  }
