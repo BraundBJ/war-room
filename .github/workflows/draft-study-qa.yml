@@ -1,0 +1,51 @@
+name: Draft study chart QA
+on:
+  push:
+    branches: [draft-study-sustained]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - name: Assemble candidate from current published data
+        run: |
+          curl -fsSL https://braundbj.github.io/war-room/ -o /tmp/live.html
+          mkdir -p /tmp/work/site
+          python - <<'PY'
+          import re,pathlib,json
+          s=pathlib.Path('/tmp/live.html').read_text()
+          d=re.search(r'<script id="data" type="application/json">(.*?)</script>',s,re.S).group(1)
+          json.loads(d)
+          pathlib.Path('/tmp/work/site/data.json').write_text(d)
+          PY
+          python assemble.py /tmp/work .
+      - name: Verify sustained chart on desktop and mobile
+        run: |
+          python -m http.server 8765 --bind 127.0.0.1 --directory public >/tmp/http.log 2>&1 &
+          for i in $(seq 1 15); do curl -fsS http://127.0.0.1:8765/index.html >/dev/null && break; sleep 1; done
+          node <<'JS'
+          const {chromium}=require('playwright'), assert=require('node:assert/strict');
+          (async()=>{const b=await chromium.launch();for(const width of [1440,393]){
+            const p=await b.newPage({viewport:{width,height:852}}),errors=[];
+            p.on('pageerror',e=>errors.push(e.message));
+            await p.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:')?r.continue():r.abort());
+            await p.goto('http://127.0.0.1:8765/index.html#study');
+            await p.locator('#sustained-chart').waitFor({state:'visible'});
+            assert.match(await p.locator('#sustained-summary').innerText(),/78\.2%/);
+            assert.equal(await p.locator('#sustained-chart svg[aria-label="Sustained outcome tiers by draft slot"]').count(),1);
+            assert.equal(await p.locator('#sustained-chart rect.hit').count(),12);
+            const tip=await p.locator('#sustained-chart rect.hit').first().getAttribute('data-tip');
+            assert.match(tip,/78\.2%/);assert.match(tip,/4\.4 effective players/);
+            await p.locator('#sRound button[data-v="all"]').click();
+            assert.equal(await p.locator('#sustained-chart rect.hit').count(),36);
+            assert.equal(await p.locator('table[data-key="sustainedslots"] tbody tr').count(),36);
+            assert.deepEqual(errors,[]);await p.close();
+          }await b.close()})().catch(e=>{console.error(e);process.exit(1)});
+          JS
