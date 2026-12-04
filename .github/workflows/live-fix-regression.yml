@@ -1,0 +1,42 @@
+name: Test Braundculator live refresh fix
+on:
+  push:
+    branches: [braundculator-live-fix]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - name: Assemble candidate with exact deployed data
+        run: |
+          mkdir -p /tmp/wr/site
+          curl -fsS https://braundbj.github.io/war-room/ -o /tmp/wr/live.html
+          python - <<'PY'
+          from pathlib import Path
+          import re,json
+          live=Path('/tmp/wr/live.html').read_text()
+          template=Path('site/page.src.html').read_text()
+          before,after=template.split('__DATA__')
+          # Extract the embedded JSON using the unchanged immediate marker around it.
+          prefix=before[-120:]
+          suffix=after[:120]
+          start=live.index(prefix)+len(prefix)
+          end=live.index(suffix,start)
+          data=live[start:end]
+          assert json.loads(data)['meta']['modelVersion']=='valuation-v4'
+          Path('/tmp/wr/site/data.json').write_text(data)
+          PY
+          python assemble.py /tmp/wr .
+          curl -fsS https://braundbj.github.io/war-room/history.json -o public/history.json
+          curl -fsS https://braundbj.github.io/war-room/track.json -o public/track.json
+      - name: Browser regression
+        run: |
+          python -m http.server 8765 --directory public >/tmp/wr-server.log 2>&1 &
+          WAR_ROOM_TEST_URL=http://127.0.0.1:8765/index.html node tests/live-regression.cjs
