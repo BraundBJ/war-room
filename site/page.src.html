@@ -1292,7 +1292,7 @@ function renderVerdicts() {
       <span class="mut">Overall, −100 to +100 from ${esc(tA.value)}'s side.</span></div>` + verdictCard(a) + verdictCard(b) + '<div style="grid-column:1/-1"><button class="more" id="tradeOddsBtn">Estimate playoff / title impact</button><div id="tradeOddsOut"></div></div>';
   document.getElementById('tradeOddsBtn').onclick=()=>{document.getElementById('tradeOddsOut').innerHTML=tradeOdds(a,b)||'<p class="mut">Odds unavailable after playoffs begin or with an unsupported format.</p>';};
 }
-function resetTrade() { pickA.clear(); pickB.clear(); if (tradeReady) { tradeReady = false; if (location.hash.slice(1) === 'trade') initTrade(); } }
+function resetTrade() { pickA.clear(); pickB.clear(); if (tradeReady) { tradeReady = false; document.getElementById('verdicts').innerHTML = ''; if (location.hash.slice(1) === 'trade') initTrade(); } }
 function initTrade() {
   tradeReady = true;
   teamOptions(tA, ME);
