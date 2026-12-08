@@ -43,8 +43,12 @@ for h, frame in v.groupby("h"):
         continue
     weights=[0.,0.15,0.35,0.60,1.]
     def predict(g,w): return g.central+w*(g.full_upside-g.central)
-    best=min(weights,key=lambda w: (predict(train,w)-train.actual).abs().mean())
-    tuning.append(dict(horizon=int(h),origin=origin,train_n=len(train),test_n=len(test),selected_upside=best,
+    # Squared error: these are expected values, and absolute error rewards predicting low when most
+    # outcomes are zero (it targets the median, which is 0 for most player-seasons).
+    best=min(weights,key=lambda w: ((predict(train,w)-train.actual)**2).mean())
+    best_mae=min(weights,key=lambda w: (predict(train,w)-train.actual).abs().mean())
+    tuning.append(dict(horizon=int(h),origin=origin,train_n=len(train),test_n=len(test),selected_upside=best,selected_upside_mae=best_mae,
+                       tuned_rmse=float(np.sqrt(((predict(test,best)-test.actual)**2).mean())),
                        tuned_mae=float((predict(test,best)-test.actual).abs().mean()),
                        fixed_035_mae=float((test.pred-test.actual).abs().mean()),
                        mixture_games_mae=float((test.games_pred-test.games_actual).abs().mean()),
@@ -53,7 +57,7 @@ for h, frame in v.groupby("h"):
 # Match all horizons on the same origin/player, not on different samples.
 wide=v[v.h.between(1,3)].pivot(index=["pos","season","player_id"],columns="h",values=["actual",*methods]).dropna()
 multi=[]
-for name,w in [("contender",[.5,.25,.1]),("rebuilder",[.3,.8,1.])]:
+for name,w in [("contender",[.5,.25,.1]),("rebuilder",[1.,.9,.6])]:
     g=pd.DataFrame({m:wide[m].mul(w,axis=1).sum(axis=1) for m in ["actual",*methods]})
     for m in methods:
         multi.append(dict(profile=name,method=m,n=len(g),mae=float((g[m]-g.actual).abs().mean()),

@@ -26,8 +26,14 @@ TEAMS = 12
 SLOTS = {"QB": 1, "RB": 2, "WR": 2, "TE": 1}
 FLEX = 3
 W_CONTEND = {0: 1.0, 1: 0.5, 2: 0.25, 3: 0.1, 4: 0.0, 5: 0.0}
-W_REBUILD = {0: 0.0, 1: 0.3, 2: 0.8, 3: 1.0, 4: 1.0, 5: 0.8}
-UPSIDE_SHARE = 0.0  # selected by chronological production-value holdout; market upside is separate
+# Rebuilder: built to contend in the next two seasons, with 2029-2031 still counting but less (Dec 7:
+# the old 0/0.3/0.8/1.0/1.0/0.8 put 72% of the weight on 2029-2031).
+W_REBUILD = {0: 0.1, 1: 1.0, 2: 0.9, 3: 0.6, 4: 0.35, 5: 0.2}
+# Full upside, E[max(0, PPG - replacement)]: the expected value of a season above replacement. The Dec 2
+# change to zero upside was picked on mean absolute error, which favors predicting low when 85% of
+# outcomes are zero; on squared error and mean bias the full-upside value fits realized value best, and
+# zero upside undervalued young players relative to veterans (Dec 7 recheck of valuation_oof.parquet).
+UPSIDE_SHARE = 1.0
 # Same total weight for both modes (in full-season units; the rest of 2026 is 10 of 17 weeks), so a
 # value means points per season of that team's window and contender vs rebuilder only reflects WHEN
 # a player produces, not how many seasons are being added up.
