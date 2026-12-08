@@ -263,7 +263,7 @@ summary = V.groupby(["pos", "h"]).apply(metrics).reset_index()
 summary.to_csv(f"{OUT}/valuation_backtest.csv", index=False)
 # Evaluate multi-year rankings on identical player/season cohorts where all three future horizons exist.
 wide = V[V.h.between(1, 3)].pivot(index=["pos", "season", "player_id"], columns="h", values=["pred", "actual", "baseline"]).dropna()
-for profile, weights in (("contender", [0.5, 0.25, 0.1]), ("rebuilder", [0.8, 1.0, 0.8])):
+for profile, weights in (("contender", [0.5, 0.25, 0.1]), ("rebuilder", [1.0, 0.9, 0.6])):
     result = pd.DataFrame({k: wide[k].mul(weights, axis=1).sum(axis=1) for k in ["pred", "actual", "baseline"]})
     print(profile, "1-3 year value rank correlation", result.pred.corr(result.actual, method="spearman"),
           "baseline", result.baseline.corr(result.actual, method="spearman"))

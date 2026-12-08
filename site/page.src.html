@@ -284,6 +284,15 @@ body.compact .tw td { font-size: 12.5px; }
 .rsg .vv, .ritem .vv { font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
 .rx { font: inherit; font-size: 16px; line-height: 1; border: 0; background: none; color: var(--muted); cursor: pointer; padding: 2px 6px; }
 .rx:hover { color: var(--bad); }
+/* compare players */
+.cmpadd { position: relative; max-width: 420px; }
+.cmpadd .rsug { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; background: var(--bg); padding-top: 2px; }
+.cmpw { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+table.cmp td, table.cmp th { vertical-align: top; }
+table.cmp th[scope="row"], table.cmp thead th:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+table.cmp th[scope="row"] { font-weight: 500; color: var(--muted); white-space: nowrap; }
+table.cmp thead th { white-space: normal; min-width: 120px; }
+table.cmp tr.sec th { padding-top: 12px; color: var(--ink); font-weight: 600; }
 .rlist { display: grid; }
 </style>
 
@@ -325,6 +334,7 @@ body.compact .tw td { font-size: 12.5px; }
   <section class="view" id="v-week" hidden></section>
 
   <section class="view" id="v-players" hidden>
+    <div class="panel" id="cmpBox"></div>
     <div><h2>Every player</h2><p class="lede">Projections and values for every QB, RB, WR and TE with a 2026 projection. Value to the team you're viewing as is lineup points added (or lost), weighted for that team's mode.</p></div>
     <div class="controls">
       <input type="search" id="pSearch" placeholder="Search players" aria-label="Search players">
@@ -378,8 +388,8 @@ body.compact .tw td { font-size: 12.5px; }
       <h2>How it works</h2>
       <p>Every player gets three numbers: actual value, value to a team and market value.</p>
       <ul>
-        <li><b>Actual value</b> is the statistical bet: expected points above a replacement-level starter in this league's lineup (1QB, 2RB, 2WR, 1TE, 3FLEX), over the rest of 2026 and the next five seasons, weighted by expected games. Future partial seasons contribute rather than being discarded. For the rest of 2026, injuries only count for players on IR or PUP. The central production estimate excludes a mathematical uncertainty bonus: chronological validation favored zero premium. Market values remain separate.</li>
-        <li><b>Value to a team</b> re-simulates that team's lineup week by week with and without the player, simulating availability while ranking starters by forecast strength rather than realized performance. Empty lineup spots are filled from waivers at replacement level, so a player who wouldn't start is worth nothing to that team, and two good players are worth less than their sum if one would sit.</li>
+        <li><b>Actual value</b> is the statistical bet: expected points above a replacement-level starter in this league's lineup (1QB, 2RB, 2WR, 1TE, 3FLEX), over the rest of 2026 and the next five seasons, weighted by expected games. Future partial seasons contribute rather than being discarded. For the rest of 2026, injuries only count for players on IR or PUP. It counts upside: a season's value is the expected points above replacement over his whole range of outcomes, so a breakout counts in full and a bad season costs only his lineup spot. Rebuilder value leans on 2027 and 2028, with 2029-2031 counting less each year. Market values remain separate.</li>
+        <li><b>Value to a team</b> re-simulates that team's lineup week by week with and without the player, simulating availability and drawing each player's season from his projected range. Empty lineup spots are filled from waivers at replacement level, so a player who wouldn't start is worth nothing to that team, and two good players are worth less than their sum if one would sit.</li>
         <li><b>The scale</b> runs from 0 to 10,000, with the league's most valuable player at 10,000. It is linear, so a 6,000 player is worth exactly two 3,000 players to a lineup that would start both.</li>
         <li><b>Market value</b> is what managers actually pay: FantasyCalc's dynasty values, built from real trades in leagues with the same format (QBs, team count, PPR). It is rescaled so its top 150 players add up to the same total as ours. "vs market" is our value minus the market's, in the viewing team's mode: positive means we like the player more than the market does.</li>
       </ul>
@@ -506,8 +516,7 @@ function computeRepl(def, n) {
 const expectedGames = (p, h) => p.eg?.[h] ?? (p.ph[h] || 0) * (p.gm[h] || 0);
 function aboveReplacement(p, h, r) {
   const mu = p.proj[h] || 0, sd = Math.max(0.5, p.sd[h] || 0.5), z = (mu - r) / sd;
-  const central = Math.max(0, mu - r);
-  return central; // zero uncertainty premium selected on completed historical outcomes
+  return sd * phi(z) + (mu - r) * Phi(z); // E[max(0, PPG - replacement)]: full upside, as in value.py
 }
 const lpCache = new Map();
 function lineupPts(ids, h, ns = SIMS) {
@@ -515,16 +524,18 @@ function lineupPts(ids, h, ns = SIMS) {
   if (lpCache.has(key)) return lpCache.get(key);
   const ps = ids.filter(id => byId.has(id) && !(h === 0 && L.taxi.has(id))).map(id => P[byId.get(id)]).filter(p => p.proj[h] != null);
   const play = ps.map(p => Math.min(1, expectedGames(p,h) / Math.max(1,WEEKS[h])));
-  const dr = ps.map(p => draws(p.id, h));
+  const dr = ps.map(p => draws(p.id, h)), zs = ps.map(p => zdraws(p.id, h));
   const fx = L.def.fixed, fl = L.def.flex, R = L.repl, FR = L.flexRepl;
-  const n = ps.length, vals = ps.map(p => R[p.p] + aboveReplacement(p,h,R[p.p])), order = Array.from({length:n}, (_,i)=>i).sort((x,y)=>vals[y]-vals[x]);
+  const n = ps.length, vals = new Float64Array(n), order = [];
   let sum = 0;
   for (let s = 0; s < ns; s++) {
-    // Availability is simulated; start decisions use forecast strength.
+    // each simulated season: who is available, and a PPG drawn from his range (breakouts count in full)
+    order.length = 0;
+    for (let i = 0; i < n; i++) { if (dr[i][s] >= play[i]) continue; vals[i] = Math.max(0, ps[i].proj[h] + (ps[i].sd[h] || 0) * zs[i][s]); order.push(i); }
+    order.sort((x, y) => vals[y] - vals[x]);
     let tot = 0;
     const need = {QB: fx.QB, RB: fx.RB, WR: fx.WR, TE: fx.TE}, fn = fl.map(g => g.n);
     for (const i of order) {
-      if (dr[i][s] >= play[i]) continue;
       const pos = ps[i].p, v = vals[i];
       if (need[pos] > 0) { tot += Math.max(v, R[pos]); need[pos]--; continue; }
       for (let g = 0; g < fn.length; g++) if (fn[g] > 0 && fl[g].pos.has(pos)) { tot += Math.max(v, FR[g]); fn[g]--; break; }
@@ -1131,7 +1142,56 @@ const COLS = [
   ['c', 'Contender', p => p.c], ['rb', 'Rebuilder', p => p.rb], ['sb', 'Sell by', p => (sellBy(p) || {}).h ?? null], ['vt', 'Value to you', p => valTo(ME, p)],
   ['mv', 'Market', p => p.mv], ['gap', 'vs market', p => p.mv == null ? null : (ourVal(p, (L.teamBy.get(ME) || {}).mode) || 0) - p.mv], ['mv4', '4-week move', p => (histMove(p.id) || {}).dm ?? null],
   ['sig', 'Signal', p => p.sig], ['ol', 'Opportunity', p => p.ol ? ({gain: 4, risk: 3, q: 2, out: 1})[p.ol.kind] : null]];
+// ---------- compare players (up to 4, remembered in this browser) ----------
+let CMP = (() => { try { return (JSON.parse(store.get('wr-compare') || '[]') || []).filter(id => typeof id === 'string'); } catch (e) { return []; } })();
+const saveCmp = () => store.set('wr-compare', JSON.stringify(CMP));
+function addCompare(id) { if (!CMP.includes(id)) { CMP.push(id); while (CMP.length > 4) CMP.shift(); saveCmp(); } }
+function renderCompare() {
+  const box = document.getElementById('cmpBox'); if (!box) return;
+  const ps = CMP.map(id => P[byId.get(id)]).filter(Boolean);
+  const best = vals => { const v = vals.filter(x => x != null && isFinite(x)); return v.length > 1 ? Math.max(...v) : null; };
+  const row = (label, vals, fmt) => { const b = best(vals);
+    return `<tr><th class="l" scope="row">${label}</th>${vals.map(v => `<td class="${b != null && v === b ? 'num-good' : ''}">${v == null || !isFinite(v) ? '—' : fmt(v)}</td>`).join('')}</tr>`; };
+  const txt = (label, cells) => `<tr><th class="l" scope="row">${label}</th>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`;
+  const sec = label => `<tr class="sec"><th class="l" scope="row" colspan="${ps.length + 1}">${label}</th></tr>`;
+  // a season's value: expected games x expected points above replacement (with upside), as in the player values
+  const par = (p, h) => p.proj[h] == null ? null : expectedGames(p, h) * aboveReplacement(p, h, L.repl[p.p] ?? 0);
+  const hz = ['Rest of 2026', '2027', '2028', '2029', '2030', '2031'];
+  box.innerHTML = `<h3>Compare players</h3>
+    <div class="cmpadd"><input type="search" id="cmpQ" placeholder="Add a player to compare (up to 4)" aria-label="Add a player to compare" autocomplete="off"><div class="rsug" id="cmpSug"></div></div>
+    ${ps.length ? `<div class="cmpw"><table data-key="compare" class="cmp"><thead><tr><th class="l">Player</th>${ps.map(p =>
+      `<th><span class="pl"><span class="pos">${p.p}</span><button type="button" class="pname" data-pid="${p.id}">${esc(p.n)}</button><button type="button" class="rx" data-cmpx="${p.id}" aria-label="Remove ${esc(p.n)}">×</button></span></th>`).join('')}</tr></thead><tbody>
+      ${txt('Team, age', ps.map(p => `${esc(p.t || 'FA')} · ${p.age != null ? p.age.toFixed(1) : '—'}${ssTag(p)}${injTag(p)}`))}
+      ${txt('Owner', ps.map(p => esc(p.o || 'Free agent')))}
+      ${txt('Rank', ps.map(p => rankTxt(p)))}
+      ${sec('Value')}
+      ${row('Contender', ps.map(p => p.c), f0)}
+      ${row('Rebuilder', ps.map(p => p.rb), f0)}
+      ${row('Market', ps.map(p => p.mv), f0)}
+      <tr><th class="l" scope="row">Value to ${esc(ME)}</th>${ps.map(p => valCell(ME, p)).join('')}</tr>
+      ${txt('Sell by', ps.map(p => { const sb = sellBy(p); return sb ? SELL_LAB[sb.h] : '—'; }))}
+      ${sec('This season')}
+      ${row('Rest of 2026 PPG', ps.map(p => p.proj[0]), f1)}
+      ${row('Playoff PPG, weeks 15-17', ps.map(p => p.po ? p.po.i : null), f1)}
+      ${row('Playoff chance he plays', ps.map(p => p.po ? p.po.a : null), pct)}
+      ${sec('By season: value above replacement (PPG if healthy · chance of a healthy season)')}
+      ${HZ.map(h => `<tr><th class="l" scope="row">${hz[h]}</th>${(() => { const v = ps.map(p => par(p, h)), b = best(v);
+        return ps.map((p, i) => `<td class="${b != null && v[i] === b ? 'num-good' : ''}">${v[i] == null ? '—' : `<b>${f0(v[i])}</b> <span class="mut">${f1(p.proj[h])} · ${pct(p.ph[h])}</span>`}</td>`).join(''); })()}</tr>`).join('')}
+    </tbody></table></div>
+    <div class="legend"><span>Green: best of the group</span><span>Value above replacement: expected games x expected points above a replacement starter, counting upside</span></div>`
+      : '<p class="empty">Search above, or open a player and tap Compare.</p>'}`;
+  const q = document.getElementById('cmpQ'), sug = document.getElementById('cmpSug');
+  q.addEventListener('input', () => {
+    const t = q.value.trim().toLowerCase();
+    if (t.length < 2) { sug.innerHTML = ''; return; }
+    const hits = P.filter(p => p.n.toLowerCase().includes(t) && !CMP.includes(p.id)).sort((a, b) => Math.max(b.c || 0, b.rb || 0) - Math.max(a.c || 0, a.rb || 0)).slice(0, 8);
+    sug.innerHTML = hits.map(p => `<button type="button" class="rsg" data-id="${p.id}"><span class="pos">${p.p}</span><span class="nm">${esc(p.n)}<span class="meta">${esc(p.t || 'FA')} · ${esc(p.o || 'Free agent')}</span></span><span class="vv">${f0(p.c)} / ${f0(p.rb)}</span></button>`).join('');
+    sug.querySelectorAll('.rsg').forEach(b => b.addEventListener('click', () => { addCompare(b.dataset.id); renderCompare(); document.getElementById('cmpQ').focus(); }));
+  });
+  box.querySelectorAll('[data-cmpx]').forEach(b => b.addEventListener('click', () => { CMP = CMP.filter(id => id !== b.dataset.cmpx); saveCmp(); renderCompare(); }));
+}
 function renderPlayers() {
+  renderCompare();
   const q = document.getElementById('pSearch').value.trim().toLowerCase(), own = pOwner.value;
   const mode = (L.teamBy.get(ME) || {}).mode;
   const rows = P.filter(p => POSF(pPos, p) && (!q || p.n.toLowerCase().includes(q)) && ownOK(own, p) && trOK(pTrend, p));
@@ -1613,7 +1673,7 @@ function sortTable(tbl) {
   tbl.querySelectorAll('thead th').forEach((th, i) => { th.classList.toggle('s-asc', i === st.i && st.dir > 0); th.classList.toggle('s-desc', i === st.i && st.dir < 0); });
 }
 document.addEventListener('click', e => {
-  const th = e.target.closest('thead th'); if (!th || th.querySelector('button')) return;
+  const th = e.target.closest('thead th'); if (!th || th.querySelector('button') || th.closest('table.cmp')) return;
   const tbl = th.closest('table'); if (!tbl || !tbl.tBodies[0]) return;
   const i = [...th.parentNode.children].indexOf(th), k = tKey(tbl), cur = sortState.get(k);
   const sample = [...tbl.tBodies[0].rows].map(r => cellVal(r.cells[i])).find(v => v != null);
@@ -1710,7 +1770,7 @@ function openPlayer(id) {
   const hz = ['Rest of 2026', '2027', '2028', '2029', '2030', '2031'];
   document.getElementById('pvBody').innerHTML = `
     <div class="pv-head"><div><h2 id="pvName">${esc(p.n)}${injTag(p)}${ssTag(p)}</h2><p class="lede keep"><span class="rk">${rankTxt(p)}</span> · ${esc(p.t || 'Free agent')} · ${p.age != null ? p.age.toFixed(1) : '—'} yrs · ${p.o === 'Free agent' ? 'Free agent' : `<button type="button" class="tname sm" data-team="${esc(p.o)}">${esc(p.o)}</button>`}</p></div>
-      <button type="button" class="pv-close" id="pvClose">Close</button></div>
+      <span><button type="button" class="more sm" id="pvCmp">Compare</button> <button type="button" class="pv-close" id="pvClose">Close</button></span></div>
     ${p.ol ? `<p><span class="chip ${p.ol.kind}">${OL_LABEL[p.ol.kind]}</span> ${esc(p.ol.text)}</p>` : ''}
     <div class="stats">
       <div class="stat"><div class="k">2026 PPG</div><div class="v">${f1(p.ppg)}</div><div class="s">${p.g} full games</div></div>
@@ -1736,6 +1796,9 @@ function openPlayer(id) {
   document.querySelectorAll('#pvBody table').forEach(t => { const hs = [...t.querySelectorAll('thead th')].map(th => th.textContent.trim());
     [...t.tBodies[0].rows].forEach(tr => [...tr.cells].forEach((td, i) => { if (hs[i]) td.dataset.label = hs[i]; })); });
   document.getElementById('pvClose').addEventListener('click', () => pv.close());
+  document.getElementById('pvCmp').addEventListener('click', () => { addCompare(p.id); pv.close();
+    if (location.hash !== '#players') location.hash = 'players'; else renderPlayers();
+    setTimeout(() => { renderCompare(); document.getElementById('cmpBox').scrollIntoView({block: 'start'}); }, 60); });
   if (!pv.open) pv.showModal();
 }
 pv.addEventListener('click', e => { if (e.target === pv) pv.close(); });

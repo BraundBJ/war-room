@@ -76,14 +76,12 @@ class League:
         n = len(pids)
         mu = np.array([V.at[p, f"ppg{h}"] for p in pids], float)
         sd = np.array([V.at[p, f"sd{h}"] for p in pids], float)
-        # Start decisions use forecast strength, not the realized scoring draw.
+        # Each simulated season draws the player's PPG from his projected range (common random numbers),
+        # so a breakout season counts in full and a bust only costs his lineup spot: the same upside
+        # as the player values (value.py).
+        Z = np.column_stack([self._z(p, h) for p in pids]) if n else np.zeros((SIMS, 0))
+        ppg = np.maximum(mu + sd * Z, 0)
         pos = np.array([V.at[p, "pos"] for p in pids], dtype=object)
-        floor = np.array([repl[p] for p in pos])
-        z = (mu - floor) / np.maximum(sd, 0.5)
-        central = np.maximum(mu - floor, 0)
-        option = sd * norm.pdf(z) + (mu - floor) * norm.cdf(z)
-        ppg = np.maximum(mu, floor)  # use the tested central-production valuation
-        ppg = np.broadcast_to(ppg, (SIMS, n))
         p_play = np.array([min(1.0, V.at[p, f"eg{h}"] / max(WEEKS[h], 1)) for p in pids])
         avail = (np.column_stack([self._u(p, h) for p in pids]) < p_play) if n else np.zeros((SIMS, 0), bool)
         score = np.where(avail, ppg, -np.inf)
