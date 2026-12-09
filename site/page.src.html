@@ -389,7 +389,7 @@ table.cmp tr.sec th { padding-top: 12px; color: var(--ink); font-weight: 600; }
       <p>Every player gets three numbers: actual value, value to a team and market value.</p>
       <ul>
         <li><b>Actual value</b> is the statistical bet: expected points above a replacement-level starter in this league's lineup (1QB, 2RB, 2WR, 1TE, 3FLEX), over the rest of 2026 and the next five seasons, weighted by expected games. Future partial seasons contribute rather than being discarded. For the rest of 2026, injuries only count for players on IR or PUP. It counts upside: a season's value is the expected points above replacement over his whole range of outcomes, so a breakout counts in full and a bad season costs only his lineup spot. Rebuilder value leans on 2027 and 2028, with 2029-2031 counting less each year. Market values remain separate.</li>
-        <li><b>Win now</b> counts only the rest of this season, fantasy playoffs included: expected games (with injuries) times expected points above replacement, scaled so this season's best player is 10,000. Use it for title-push moves; contender value also counts the next few seasons, and late in the year it leans mostly on next season.</li>
+        <li><b>Win now</b> counts only the rest of this season, fantasy playoffs included: expected games he plays (next week from the weekly model's injury status and byes, playoff weeks from injury return timing and byes; QBs must also be his team's current starter) times expected points above replacement, scaled so this season's best player is 10,000. Use it for title-push moves; contender value also counts the next few seasons, and late in the year it leans mostly on next season.</li>
         <li><b>Value to a team</b> re-simulates that team's lineup week by week with and without the player, simulating availability and drawing each player's season from his projected range. Empty lineup spots are filled from waivers at replacement level, so a player who wouldn't start is worth nothing to that team, and two good players are worth less than their sum if one would sit.</li>
         <li><b>The scale</b> runs from 0 to 10,000, with the league's most valuable player at 10,000. It is linear, so a 6,000 player is worth exactly two 3,000 players to a lineup that would start both.</li>
         <li><b>Market value</b> is what managers actually pay: FantasyCalc's dynasty values, built from real trades in leagues with the same format (QBs, team count, PPR). It is rescaled so its top 150 players add up to the same total as ours. "vs market" is our value minus the market's, in the viewing team's mode: positive means we like the player more than the market does.</li>
@@ -517,15 +517,40 @@ function computeRepl(def, n) {
 const expectedGames = (p, h) => p.eg?.[h] ?? (p.ph[h] || 0) * (p.gm[h] || 0);
 // win now: value from the rest of this season only, fantasy playoffs included (expected games, injuries
 // included, x expected points above replacement). 0-10,000 scale, this season's best player = 10,000.
+// Expected games he plays the rest of this season: next week from the weekly model (injury status,
+// practice, bye), the fantasy-playoff weeks from the playoff projection (injury return timing, byes), any
+// weeks in between at his usual availability. QBs also need the job: his snap share in his team's most
+// recent game (a backup who didn't play gets ~0, a fill-in starter counts).
+let TEAM_LAST = null;
+function qbRole(p) {
+  if (p.p !== 'QB') return 1;
+  if (!TEAM_LAST) { TEAM_LAST = new Map(); P.forEach(q => (q.w26 || []).forEach(w => { if (q.t && (TEAM_LAST.get(q.t) || 0) < w[0]) TEAM_LAST.set(q.t, w[0]); })); }
+  const last = (p.w26 || []).slice(-1)[0], tl = TEAM_LAST.get(p.t);
+  if (!last || !tl || last[0] < tl) return 0;
+  return Math.min(1, (last[2] || 0) / 0.85);
+}
+function winGames(p) {
+  const nx = WK && WK.players ? WK.players[p.id] : null, wk0 = WK ? WK.week : null;
+  const po = p.po ? p.po.w : null, usual = po && po.length ? po.reduce((a, w) => a + w[3], 0) / po.length : 0.86;
+  let g = 0;
+  for (let w = wk0 || 15; w <= 17; w++) {
+    if (w === wk0) g += nx ? (nx.bye ? 0 : (nx.pl ?? usual)) : usual;
+    else if (w >= 15 && po) { const x = po[w - 15]; g += x && x[0] ? x[3] : 0; }
+    else g += usual;
+  }
+  return g * qbRole(p);
+}
+// win now: value from the rest of this season only, fantasy playoffs included: expected games he plays
+// (above) x expected points above replacement when he plays. 0-10,000 scale, this season's best = 10,000.
 function winNow(p) {
   const key = L.id + JSON.stringify(L.repl);
   if (!L._wn || L._wn.key !== key) {
-    const raw = new Map(P.map(q => [q.id, q.proj[0] == null ? 0 : expectedGames(q, 0) * aboveReplacement(q, 0, L.repl[q.p] ?? 0)]));
+    const raw = new Map(P.map(q => [q.id, q.proj[0] == null ? 0 : winGames(q) * aboveReplacement(q, 0, L.repl[q.p] ?? 0)]));
     L._wn = {key, raw, top: Math.max(...raw.values()) || 1};
   }
   return 10000 * (L._wn.raw.get(p.id) || 0) / L._wn.top;
 }
-const wnCell = p => { const v = winNow(p); return `<td data-v="${v.toFixed(0)}" ${tipA(`This season only, playoffs included: ${f1(p.proj[0])} PPG if healthy, ${f1(expectedGames(p, 0))} expected games`)}>${f0(v)}</td>`; };
+const wnCell = p => { const v = winNow(p); return `<td data-v="${v.toFixed(0)}" ${tipA(`This season only, playoffs included: ${f1(p.proj[0])} PPG when he plays, ${f1(winGames(p))} expected games${p.p === 'QB' && qbRole(p) < 0.5 ? ' (not starting at the moment)' : ''}`)}>${f0(v)}</td>`; };
 function aboveReplacement(p, h, r) {
   const mu = p.proj[h] || 0, sd = Math.max(0.5, p.sd[h] || 0.5), z = (mu - r) / sd;
   return sd * phi(z) + (mu - r) * Phi(z); // E[max(0, PPG - replacement)]: full upside, as in value.py
@@ -1610,7 +1635,16 @@ let sPos = '', sTrend = '';
 // whole-tab filter: '' all players, '__fa' available (free agents), '__me' my team; remembered in this browser
 let sScope = (() => { try { return store.get('wr-sig-scope') || ''; } catch (e) { return ''; } })();
 const scopeOK = p => !sScope || (sScope === '__fa' ? p.o === 'Free agent' : p.o === ME);
-function opportunityList() {
+// who to pick up: free agents ranked by what they should score for you, not by how big their role change was.
+// This season = Win now (rest of 2026 incl. playoffs, injuries included); long term = rebuilder value.
+let sPick = (() => { try { return store.get('wr-pick-rank') || 'now'; } catch (e) { return 'now'; } })();
+function pickupList() {
+  const why = new Map(opportunityList(true).map(x => [x.p.id, x.why]));
+  const key = sPick === 'long' ? (p => p.rb || 0) : winNow;
+  return P.filter(p => p.o === 'Free agent' && p.proj[0] != null).map(p => ({p, v: key(p), why: why.get(p.id) || []}))
+    .filter(x => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 25);
+}
+function opportunityList(all) {
   // sudden new opportunity: a teammate went out, or the role jumped in the last 3 games (ranked by size of the jump)
   return P.filter(p => p.proj[0] != null && p.proj[0] >= 5).map(p => {
     const why = []; let score = 0;
@@ -1623,10 +1657,10 @@ function opportunityList() {
     // bigger news for players who weren't already featured
     if (t && t.sh[0] != null) score *= 1.5 - Math.min(1, t.sh[0] / 0.3) * 0.5;
     return {p, why, score};
-  }).filter(x => x.why.length).sort((a, b) => b.score - a.score).slice(0, 40);
+  }).filter(x => x.why.length).sort((a, b) => b.score - a.score).slice(0, all ? undefined : 40);
 }
 function renderSignals() {
-  const opp = opportunityList().filter(x => scopeOK(x.p));
+  const opp = opportunityList().filter(x => scopeOK(x.p)), pick = pickupList();
   const q = (document.getElementById('sSearch') || {}).value || '', own = (document.getElementById('sOwner') || {}).value || '';
   const rows = P.filter(p => scopeOK(p) && POSF(sPos, p) && (!q || p.n.toLowerCase().includes(q.trim().toLowerCase())) && ownOK(own, p) && trOK(sTrend, p))
     .sort((a, b) => (b.sig ?? -99) - (a.sig ?? -99));
@@ -1643,9 +1677,15 @@ function renderSignals() {
     ${histReady() ? `<div class="grid2"><div class="panel"><h3>Buy low</h3>${mvTable('buy', 'buylow')}</div><div class="panel"><h3>Sell high</h3>${mvTable('sell', 'sellhigh')}</div></div>
     <div class="legend"><span>Buy low: market down 12%+ over 4 weeks while our value held 10+ points better</span><span>Sell high: market up 12%+ while ours lagged 10+ points</span></div>`
       : `<p class="empty">Starts ${histStartTxt()}, once two weeks of value history exist.</p>`}` : ''}
-    <div><h2>New opportunity</h2></div>
+    <div><h2>Who to pick up</h2></div>
+    <div class="controls"><span class="mut">Rank for</span><div class="seg" id="sPick" role="group" aria-label="Rank pickups for">${[['now', 'This season'], ['long', 'Long term']].map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${sPick === v}">${t}</button>`).join('')}</div></div>
+    <div class="panel"><div class="tw"><table data-key="pickups"><thead><tr><th>Player</th><th>${sPick === 'long' ? 'Rebuilder' : 'Win now'}</th><th>Rest of 2026</th><th>Playoff PPG</th><th>2026 PPG</th><th>${sPick === 'long' ? 'Win now' : 'Rebuilder'}</th><th>Trend</th><th class="l">Why now</th></tr></thead>
+      <tbody>${pick.map(x => `<tr>${plCell(x.p)}<td data-v="${x.v.toFixed(0)}"><b>${f0(x.v)}</b></td><td>${f1(x.p.proj[0])}</td><td>${x.p.po ? f1(x.p.po.i) : '—'}</td><td>${f1(x.p.ppg)}<span class="mut"> /${x.p.g}g</span></td><td>${f0(sPick === 'long' ? winNow(x.p) : x.p.rb)}</td>${trCell(x.p)}<td class="ol">${x.why.map(esc).join('<br>') || '<span class="mut">—</span>'}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">No free agents with a projection.</td></tr>'}</tbody></table></div>
+      <div class="legend"><span>Free agents only, ranked by ${sPick === 'long' ? 'rebuilder value (2027 on)' : 'Win now: expected value for the rest of this season, playoffs included'}</span><span>Why now: a teammate is out or his role jumped in the last 3 games</span></div></div>
+    <div><h2>Role changes</h2></div>
     <div class="panel"><div class="tw"><table data-key="opp"><thead><tr><th>Player</th><th class="l">Owner</th><th>Rest of 2026</th><th>2026 PPG</th><th>Trend</th><th class="l">Why</th></tr></thead>
-      <tbody>${opp.map(x => `<tr>${plCell(x.p)}${ownerCell(x.p)}<td><b>${f1(x.p.proj[0])}</b></td><td>${f1(x.p.ppg)}</td>${trCell(x.p)}<td class="ol">${x.why.map(esc).join('<br>')}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">Nothing new this week.</td></tr>'}</tbody></table></div></div>
+      <tbody>${opp.map(x => `<tr>${plCell(x.p)}${ownerCell(x.p)}<td><b>${f1(x.p.proj[0])}</b></td><td>${f1(x.p.ppg)}</td>${trCell(x.p)}<td class="ol">${x.why.map(esc).join('<br>')}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">Nothing new this week.</td></tr>'}</tbody></table></div>
+      <div class="legend"><span>Biggest role changes this week, any roster, ranked by the size of the jump</span></div></div>
     <div><h2>Every player</h2></div>
     <div class="controls">
       <input type="search" id="sSearch" placeholder="Search players" aria-label="Search players" value="${esc(q)}">
@@ -1663,6 +1703,7 @@ function renderSignals() {
   so.addEventListener('change', renderSignals);
   document.getElementById('sTrend').addEventListener('change', e => { sTrend = e.target.value; renderSignals(); });
   el.querySelectorAll('#sPos button').forEach(b => b.addEventListener('click', () => { sPos = b.dataset.v; renderSignals(); }));
+  el.querySelectorAll('#sPick button').forEach(b => b.addEventListener('click', () => { sPick = b.dataset.v; try { store.set('wr-pick-rank', sPick); } catch (e) {} renderSignals(); }));
   el.querySelectorAll('#sScope button').forEach(b => b.addEventListener('click', () => { sScope = b.dataset.v; try { store.set('wr-sig-scope', sScope); } catch (e) {} renderSignals(); }));
 }
 
@@ -1699,7 +1740,7 @@ document.addEventListener('click', e => {
   sortState.set(k, {i, dir}); tbl.tBodies[0].dataset.sorted = ''; sortTable(tbl);
 });
 // on phones each card shows the most useful fields first; the rest open with a tap
-const CARD_KEYS = ['You send', 'From', 'Your gain', 'Market: get / send', 'Why', 'Owner', 'Pick owner', 'Record', 'Playoffs', 'Win division', 'Projected seed', 'Playoff lineup',
+const CARD_KEYS = ['You send', 'From', 'Your gain', 'Market: get / send', 'Why', 'Why now', 'Owner', 'Pick owner', 'Record', 'Playoffs', 'Win division', 'Projected seed', 'Playoff lineup',
   'Value to you', 'Value to them', 'Win now', 'Contender', 'Rebuilder', 'Market', 'Trend', 'Rest of 2026', 'Playoff PPG', 'Sell by', '4-week move', 'Expected PPG', 'Signal',
   'Hit rate', 'Star', 'Bust', '3-year PPG', 'Trend per year', 'Projected slot', 'Picks', 'Firsts', 'Now value', 'Future value', 'Direction', 'Slot', ''];
 const CARD_MAX = 6;
