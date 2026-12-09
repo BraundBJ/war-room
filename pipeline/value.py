@@ -98,6 +98,21 @@ _on_ir = P.player_id.map(lambda g: (_io["status"].get(_g2s.get(g)) or {}).get("s
 P["phealthy0"] = np.where(_on_ir, _adj[0], 1.0)
 P["games0"] = np.where(_on_ir, _adj[1], P.games0)
 P["ppg0"] = np.where(_on_ir, _adj[2], P.ppg0)
+
+# Smooth each player's healthy chance across 2027-2031 (Dec 8). The per-season models are fit separately and
+# sometimes lurch for no reason (e.g. 0.70 in 2028, then 0.08 in 2029). Each season becomes a weighted average
+# of itself and its neighbors (1/4, 1/2, 1/4; the end seasons 2/3 own, 1/3 neighbor). The rest of 2026 is
+# left alone: it carries current injury news. Backtest (valuation_oof, 2016-2025 origins with all three
+# future seasons): rank correlation for relevant players 0.516 -> 0.532 and RMSE 38.7 -> 38.2; capping
+# year-to-year falls instead did worse.
+_ph = np.column_stack([P[f"phealthy{h}"].clip(0, 1).values for h in range(1, 6)])
+_sm = np.empty_like(_ph)
+_sm[:, 0] = (2 * _ph[:, 0] + _ph[:, 1]) / 3
+_sm[:, 1:4] = 0.25 * _ph[:, 0:3] + 0.5 * _ph[:, 1:4] + 0.25 * _ph[:, 2:5]
+_sm[:, 4] = (2 * _ph[:, 4] + _ph[:, 3]) / 3
+for h in range(1, 6):
+    P[f"phealthy{h}_raw"] = P[f"phealthy{h}"]
+    P[f"phealthy{h}"] = _sm[:, h - 1]
 print("now value: injuries ignored except IR/PUP,", int(_on_ir.sum()), "players on IR/PUP keep the adjustment")
 r = P.pos.map(repl)
 Z90 = 1.2816  # normal 90th percentile
