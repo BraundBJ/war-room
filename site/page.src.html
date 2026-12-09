@@ -1607,6 +1607,9 @@ function renderPicks() {
 
 // ---------- signals view ----------
 let sPos = '', sTrend = '';
+// whole-tab filter: '' all players, '__fa' available (free agents), '__me' my team; remembered in this browser
+let sScope = (() => { try { return store.get('wr-sig-scope') || ''; } catch (e) { return ''; } })();
+const scopeOK = p => !sScope || (sScope === '__fa' ? p.o === 'Free agent' : p.o === ME);
 function opportunityList() {
   // sudden new opportunity: a teammate went out, or the role jumped in the last 3 games (ranked by size of the jump)
   return P.filter(p => p.proj[0] != null && p.proj[0] >= 5).map(p => {
@@ -1623,18 +1626,19 @@ function opportunityList() {
   }).filter(x => x.why.length).sort((a, b) => b.score - a.score).slice(0, 40);
 }
 function renderSignals() {
-  const opp = opportunityList();
+  const opp = opportunityList().filter(x => scopeOK(x.p));
   const q = (document.getElementById('sSearch') || {}).value || '', own = (document.getElementById('sOwner') || {}).value || '';
-  const rows = P.filter(p => POSF(sPos, p) && (!q || p.n.toLowerCase().includes(q.trim().toLowerCase())) && ownOK(own, p) && trOK(sTrend, p))
+  const rows = P.filter(p => scopeOK(p) && POSF(sPos, p) && (!q || p.n.toLowerCase().includes(q.trim().toLowerCase())) && ownOK(own, p) && trOK(sTrend, p))
     .sort((a, b) => (b.sig ?? -99) - (a.sig ?? -99));
   const share = p => p.p === 'RB' ? `${pct(p.car)} car · ${pct(p.tgt)} tgt` : p.p === 'QB' ? '—' : `${pct(p.tgt)} tgt`;
   const el = document.getElementById('v-signals');
   const keep = document.activeElement && document.activeElement.id === 'sSearch';
-  const mv = histReady() ? P.map(p => ({p, m: histMove(p.id)})).filter(x => x.m && x.m.flag) : [];
+  const mv = histReady() ? P.filter(scopeOK).map(p => ({p, m: histMove(p.id)})).filter(x => x.m && x.m.flag) : [];
   const mvRows = f => mv.filter(x => x.m.flag === f).sort((a, b) => f === 'buy' ? a.m.dm - b.m.dm : b.m.dm - a.m.dm).slice(0, 15)
     .map(x => `<tr>${plCell(x.p)}${ownerCell(x.p)}<td data-v="${x.m.dm.toFixed(3)}"><b>${sgPct(x.m.dm)}</b></td><td>${sgPct(x.m.dO)}</td><td>${f0(x.p.mv)}</td><td>${f0(ourVal(x.p, (L.teamBy.get(ME) || {}).mode))}</td></tr>`).join('');
   const mvTable = (f, key) => `<div class="tw"><table data-key="${key}"><thead><tr><th>Player</th><th class="l">Owner</th><th>Market, 4 wk</th><th>Ours, 4 wk</th><th>Market</th><th>Ours</th></tr></thead><tbody>${mvRows(f) || `<tr><td colspan="6" class="empty">None right now.</td></tr>`}</tbody></table></div>`;
   el.innerHTML = `
+    <div class="controls"><span class="mut">Show</span><div class="seg" id="sScope" role="group" aria-label="Which players">${[['', 'All players'], ['__fa', 'Available'], ['__me', 'My team']].map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${sScope === v}">${t}</button>`).join('')}</div></div>
     ${L.isDefault ? `<div><h2>Buy low, sell high</h2></div>
     ${histReady() ? `<div class="grid2"><div class="panel"><h3>Buy low</h3>${mvTable('buy', 'buylow')}</div><div class="panel"><h3>Sell high</h3>${mvTable('sell', 'sellhigh')}</div></div>
     <div class="legend"><span>Buy low: market down 12%+ over 4 weeks while our value held 10+ points better</span><span>Sell high: market up 12%+ while ours lagged 10+ points</span></div>`
@@ -1659,6 +1663,7 @@ function renderSignals() {
   so.addEventListener('change', renderSignals);
   document.getElementById('sTrend').addEventListener('change', e => { sTrend = e.target.value; renderSignals(); });
   el.querySelectorAll('#sPos button').forEach(b => b.addEventListener('click', () => { sPos = b.dataset.v; renderSignals(); }));
+  el.querySelectorAll('#sScope button').forEach(b => b.addEventListener('click', () => { sScope = b.dataset.v; try { store.set('wr-sig-scope', sScope); } catch (e) {} renderSignals(); }));
 }
 
 // ---------- sortable tables: click any header ----------
