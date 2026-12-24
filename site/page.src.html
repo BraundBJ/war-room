@@ -294,6 +294,7 @@ table.cmp th[scope="row"] { font-weight: 500; color: var(--muted); white-space: 
 table.cmp thead th { white-space: normal; min-width: 120px; }
 table.cmp tr.sec th { padding-top: 12px; color: var(--ink); font-weight: 600; }
 .rlist { display: grid; }
+__SUCCESSION_CSS__
 </style>
 
 <header class="top">
@@ -321,6 +322,7 @@ table.cmp tr.sec th { padding-top: 12px; color: var(--ink); font-weight: 600; }
       <a href="#league" data-tab="league">League</a>
       <a href="#picks" data-tab="picks">Picks</a>
       <a href="#study" data-tab="study">Draft study</a>
+      <a href="#succession" data-tab="succession">Succession</a>
       <a href="#signals" data-tab="signals">Signals</a>
       <a href="#method" data-tab="method">How it works</a>
     </nav>
@@ -381,6 +383,7 @@ table.cmp tr.sec th { padding-top: 12px; color: var(--ink); font-weight: 600; }
   <section class="view" id="v-league" hidden></section>
   <section class="view" id="v-picks" hidden></section>
   <section class="view study" id="v-study" hidden></section>
+  <section class="view" id="v-succession" hidden></section>
   <section class="view" id="v-signals" hidden></section>
 
   <section class="view" id="v-method" hidden>
@@ -445,6 +448,7 @@ table.cmp tr.sec th { padding-top: 12px; color: var(--ink); font-weight: 600; }
 
 <dialog class="pv" id="pv" aria-labelledby="pvName"><div class="pv-in" id="pvBody"></div></dialog>
 
+<script id="succession-data" type="application/json">__SUCCESSION_DATA__</script>
 <script id="data" type="application/json">__DATA__</script>
 <script>
 (() => {
@@ -2259,16 +2263,23 @@ function gradeTrade(tr) {
 }
 const netTxt = v => v == null ? '—' : `<span class="${v > 0.5 ? 'up' : v < -0.5 ? 'dn' : ''}">${sgv(v)}</span>`;
 
+__SUCCESSION_JS__
 // ---------- routing ----------
-const TABS = ['team', 'week', 'players', 'trade', 'league', 'picks', 'study', 'signals', 'method'];
+const TABS = ['team', 'week', 'players', 'trade', 'league', 'picks', 'study', 'succession', 'signals', 'method'];
 function show() {
   const tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'team';
   TABS.forEach(t => { document.getElementById('v-' + t).hidden = t !== tab; });
   document.querySelectorAll('nav.tabs a').forEach(a => { if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  if (tab === 'succession') {
+    renderSuccession();
+    const link = document.querySelector('[data-tab="succession"]');
+    link.parentElement.scrollLeft = Math.max(0, link.offsetLeft - link.parentElement.clientWidth / 2);
+  }
   if (tab === 'trade' && !tradeReady && L) initTrade();
 }
 function renderAll() {
   if (!L) return;
+  if (!document.getElementById('v-succession').hidden) renderSuccession();
   fillOwner(pOwner); finderControls(); if (!fResults) renderFinder(); renderTeam(); renderWeek(); renderPlayers(); renderLeague(); renderPicks(); renderSignals(); renderMethod();
   if (tradeReady) { const a = tA.value, b = tB.value; teamOptions(tA, a); teamOptions(tB, b); }
 }

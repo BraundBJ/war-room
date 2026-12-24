@@ -1,0 +1,45 @@
+#v-succession {min-width:0;gap:12px}
+#v-succession .sc-head {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+#v-succession h2 {font-size:28px}
+#v-succession .sc-info {font-size:12px;color:var(--muted)}
+#v-succession .sc-filter {display:flex;gap:8px;flex-wrap:wrap}
+.sc-filter input {flex:2 1 200px}
+.sc-filter select {flex:1 1 120px}
+#v-succession button.sc-btn {font:inherit;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:6px;cursor:pointer;padding:7px 11px}
+#v-succession button.sc-btn[aria-pressed=true] {background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.sc-modes {display:flex;gap:6px;flex-wrap:wrap}
+.sc-modes b {margin-left:5px;font-variant-numeric:tabular-nums}
+#sc-results {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:12px}
+#v-succession .sc-card {gap:9px;border-top:3px solid var(--line)}
+#v-succession .sc-card.sc-active {border-top-color:var(--good)}
+.sc-person {display:flex;justify-content:space-between;gap:9px;align-items:center}
+#v-succession .sc-name {font:bold 20px var(--display);background:none;border:0;margin:0;padding:0;text-align:left}
+#v-succession button.sc-name {color:var(--accent);cursor:pointer}
+.sc-sub {font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.sc-badges {display:flex;flex-wrap:wrap;gap:5px}
+.sc-badges span {font-size:12px;font-weight:600;border-radius:4px;padding:3px 7px;background:var(--chip)}
+.sc-badges .gain {background:var(--good-soft);color:var(--good)}
+.sc-badges .absent {background:var(--bad-soft);color:var(--bad)}
+.sc-stats {display:flex;gap:16px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.sc-stats b {display:block;color:var(--ink);font-size:14px}
+#v-succession summary {cursor:pointer;font-size:13px;color:var(--accent)}
+.sc-card details {border-top:1px solid var(--line);padding-top:8px}
+.sc-peer {display:flex;justify-content:space-between;gap:8px;padding-top:6px;font-size:13px}
+.sc-peer span:last-child {text-align:right;color:var(--muted)}
+.sc-explain {margin:8px 0 0;line-height:1.55;max-width:90ch}
+@media(max-width:760px){
+ #sc-results {grid-template-columns:minmax(0,1fr)}
+ #v-succession .sc-filter input {flex-basis:100%}
+ #v-succession .sc-filter select {flex-basis:30%;font-size:14px}
+ #v-succession .sc-modes {font-size:13px}
+ #v-succession .sc-card {padding:12px}
+ #v-succession button.sc-btn {padding:7px 9px}
+}
+@media(max-width:540px){
+ #v-succession .sc-filter {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #v-succession .sc-filter input {grid-column:1/-1;font-size:16px}
+ #v-succession .sc-filter select {width:100%}
+ #v-succession .sc-modes {display:grid;grid-template-columns:1fr 1fr}
+ #v-succession .sc-modes button.sc-btn {padding-inline:4px}
+ #v-succession .sc-modes button:last-child {grid-column:1/-1}
+}
