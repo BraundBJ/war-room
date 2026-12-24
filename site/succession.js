@@ -52,7 +52,7 @@ const renderSuccession = (() => {
     return `<article class="panel sc-card ${signal(r)?'sc-active':''}" data-sc="${esc(r.id)}">
       <div class="sc-person"><div>
         <div class="sc-sub">${esc(r.team)} · ${esc(r.pos)}${r.depth||''} · ${esc(manager(r))}${group(r)==='mine'?' · Yours':''}</div>
-        ${byId.has(r.id)?`<button type="button" class="sc-name" data-pid="${esc(r.id)}">${esc(r.name)}</button>`:`<span class="sc-name">${esc(r.name)}</span>`}
+        ${byId.has(r.id)?`<button type="button" class="sc-name pname" data-pid="${esc(r.id)}">${esc(r.name)}</button>`:`<span class="sc-name">${esc(r.name)}</span>`}
       </div><button type="button" aria-label="Save ${esc(r.name)}" class="sc-btn" data-save="${esc(r.id)}" aria-pressed="${pinned}">${pinned?'★ Saved':'☆ Save'}</button></div>
       <div class="sc-badges">
         ${r.signals.map(v=>`<span class="gain">${esc(v)}</span>`).join('')}
