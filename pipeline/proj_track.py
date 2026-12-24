@@ -16,7 +16,7 @@ Points are Sleeper's full-PPR (the league's scoring).
 """
 import os as _os, sys as _sys
 _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
-from wrconf import SEASON, WEEK  # noqa: E402
+from wrconf import SEASON, WEEK, LAST_WEEK  # noqa: E402
 import datetime
 import glob
 import json
@@ -33,6 +33,8 @@ fn = lambda d, w: os.path.join(d, f"{SEASON}-w{int(w):02d}.json")
 
 
 def save(src, d):
+    if WEEK >= LAST_WEEK:
+        return
     W = json.load(open(src))
     os.makedirs(d, exist_ok=True)
     path = fn(d, W["week"])
@@ -60,7 +62,7 @@ def backfill(rows, pkl, idmap, d):
     import pandas as pd
     from sklearn.ensemble import HistGradientBoostingRegressor
     from week_proj import FEATS, KW, POSC, PLAY
-    need = [w for w in range(1, WEEK + 1) if not os.path.exists(fn(d, w))]
+    need = [w for w in range(1, min(WEEK, LAST_WEEK) + 1) if not os.path.exists(fn(d, w))]
     if not need:
         print("backfill: nothing to do"); return
     R = pd.read_parquet(rows)
@@ -112,7 +114,7 @@ def score(d, out_path):
     for path in sorted(glob.glob(os.path.join(d, f"{SEASON}-w*.json"))):
         F = json.load(open(path))
         w = F["week"]
-        if w > WEEK:
+        if w > min(WEEK, LAST_WEEK):
             continue  # not played yet
         cache = {}
         for kind, name in (("stats", "actual"), ("projections", "sleeper")):

@@ -21,7 +21,11 @@ import pandas as pd
 
 RAW, FEAT, SP, IDMAP, OUT = sys.argv[1:6]
 POS = ["QB", "RB", "WR", "TE"]
-CUR_WEEK = WEEK  # LAST_WEEK and PLAYOFF come from wrconf
+CUR_WEEK = WEEK
+if not REST:
+    with open(OUT, "w") as stream:
+        json.dump({"status": {}, "outlook": {}}, stream)
+    sys.exit(0)
 CATS = [("season", ["acl", "achilles"]), ("concussion", ["concussion"]), ("hamstring", ["hamstring"]),
         ("ankle", ["ankle"]), ("knee", ["knee", "mcl", "meniscus"]), ("foot", ["foot", "toe", "lisfranc"]),
         ("shoulder", ["shoulder", "collarbone", "clavicle"]), ("groin/hip", ["groin", "hip", "abdom", "oblique"]),

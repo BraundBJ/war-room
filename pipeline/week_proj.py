@@ -16,7 +16,7 @@ Usage: python3 -I week_proj.py train ROWS_PARQUET OUT_DIR
 """
 import os as _os, sys as _sys
 _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
-from wrconf import ROOT, SEASON, WEEK  # noqa: E402
+from wrconf import ROOT, SEASON, WEEK, REST  # noqa: E402
 import json
 import pickle
 import sys
@@ -78,6 +78,12 @@ def train(rows_path, out):
 
 
 def predict(out, games_csv, sleeper_json, idmap):
+    if not REST:
+        # Remove the cached prediction before the optional history step.
+        path = _os.path.join(out, "week_proj.json")
+        if _os.path.exists(path):
+            _os.remove(path)
+        return
     M = pickle.load(open(f"{out}/week_model.pkl", "rb"))
     B = pd.read_parquet(f"{out}/week_base.parquet")
     target = WEEK + 1

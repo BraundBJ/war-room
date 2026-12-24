@@ -18,7 +18,7 @@ import pandas as pd
 
 RAW, OUT = sys.argv[1], sys.argv[2]
 SEASONS = range(2012, 2027)
-EARLY_LAST = WEEK  # first-half / rest-of-season split (wrconf)
+from wrconf import MODEL_WEEK as EARLY_LAST
 POS = ["QB", "RB", "WR", "TE"]
 
 ids = pd.read_csv(f"{RAW}/players.csv", usecols=["gsis_id", "pfr_id"]).dropna()
@@ -38,6 +38,8 @@ frames = []
 for y in SEASONS:
     w = pd.read_csv(f"{RAW}/week_{y}.csv", low_memory=False)
     w = w[(w.season_type == "REG") & w.position.isin(POS)].copy()
+    if y == SEASON:
+        w = w[w.week <= WEEK].copy()
     w["pts"] = sleeper_ppr(w)
 
     # play-by-play: team volume and red-zone usage per week

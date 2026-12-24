@@ -22,6 +22,7 @@ import sys
 import numpy as np
 import pandas as pd
 
+from wrconf import SEASON, WEEK
 RAW, GAMES, OUT = sys.argv[1:4]
 POS = ["QB", "RB", "WR", "TE"]
 YEARS = range(2015, 2027)  # 2015 only feeds prior-season features
@@ -43,6 +44,8 @@ W, INJ = [], []
 for y in YEARS:
     w = pd.read_csv(f"{RAW}/week_{y}.csv", low_memory=False)
     w = w[w.season_type == "REG"].copy()
+    if y == SEASON:
+        w = w[w.week <= WEEK].copy()
     w["pts"] = ppr(w)
     tm = w.groupby(["team", "week"]).agg(team_tgt=("targets", "sum"), team_car=("carries", "sum"),
                                          team_air=("receiving_air_yards", "sum"), team_pts=("pts", "sum")).reset_index()
@@ -63,6 +66,7 @@ for y in YEARS:
         pass
 W = pd.concat(W, ignore_index=True).rename(columns={"position": "pos", "player_display_name": "name"})
 INJ = pd.concat(INJ, ignore_index=True).rename(columns={"gsis_id": "player_id"}).drop_duplicates(["player_id", "season", "week"])
+INJ = INJ[(INJ.season != SEASON) | (INJ.week <= WEEK)]
 W["tshare"] = W.targets / W.team_tgt.where(W.team_tgt > 0)
 W["cshare"] = W.carries / W.team_car.where(W.team_car > 0)
 W["ashare"] = W.receiving_air_yards / W.team_air.where(W.team_air > 0)

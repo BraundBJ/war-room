@@ -19,7 +19,11 @@ import numpy as np
 import pandas as pd
 
 PROJ, GAMES, SPJ = sys.argv[1:4]
-PO_WEEKS = [15, 16, 17]
+from wrconf import PLAYOFF_WEEKS as PO_WEEKS
+if not PO_WEEKS:
+    with open(f"{PROJ}/playoff_proj.json", "w") as stream:
+        json.dump({"weeks": [], "players": {}}, stream)
+    sys.exit(0)
 ELAST = {"QB": 0.37, "RB": 0.47, "WR": 0.27, "TE": 0.21}
 TEAMFIX = {"LAR": "LA", "JAC": "JAX", "WSH": "WAS"}
 

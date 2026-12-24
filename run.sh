@@ -16,6 +16,8 @@ cp "$REPO/data/site_study.json" "$WR_ROOT/rookie/results/"
 
 get() { [ -s "$2" ] && [ "${3:-}" != fresh ] && return 0; curl -sSfL --retry 3 -o "$2.tmp" "$1" && mv "$2.tmp" "$2" || { rm -f "$2.tmp"; echo "skip $1"; }; }
 MODE="${MODE:-full}"
+# A forced week cannot safely reuse another week's features.
+if [ -n "${WR_WEEK:-}" ]; then MODE=full; fi
 if [ "$MODE" = light ] && { [ ! -s "$S/proj/projections_2026.csv" ] || [ ! -s "$S/features.parquet" ] || [ ! -s "$S/week.json" ] || ! head -n 1 "$S/proj/projections_2026.csv" | grep -q "partial_games5"; }; then
   echo "no cached weekly model: running the full build"; MODE=full
 fi
@@ -29,6 +31,9 @@ if [ "$MODE" = light ]; then
   curl -sSfL --retry 3 -o "$S/raw/fantasycalc.json" "https://api.fantasycalc.com/values/current?isDynasty=true&numQbs=1&numTeams=12&ppr=1" || echo "market values unavailable"
   cd "$S"
   curl -sSfL --retry 3 -o "$S/raw/games.csv.tmp" https://github.com/nflverse/nflverse-data/releases/download/schedules/games.csv && mv "$S/raw/games.csv.tmp" "$S/raw/games.csv" || echo "schedule unavailable"
+  # A light refresh can cross the championship before the next full build.
+  python3 season_clock.py close-if-final
+  rm -f proj/week_proj.json proj/playoff_proj.json
   python3 injury_returns.py raw features.parquet "$R/players_nfl.json" "$IDS" proj/injury_outlook.json
   [ -s proj/week_model.pkl ] && python3 week_proj.py predict proj raw/games.csv "$R/players_nfl.json" "$IDS" || echo "no weekly model yet"
   python3 value.py proj/projections_2026.csv features.parquet "$IDS" "$R/league_${L}_rosters.json" "$R/league_${L}_users.json" proj/actual_values.csv
@@ -68,8 +73,10 @@ cd "$S"
 python3 - <<'PY'
 import json, os, pandas as pd
 S = os.environ["WR_ROOT"] + "/stats"
-d = pd.read_csv(f"{S}/raw/week_2026.csv", usecols=["season_type", "week"])
-w = int(os.environ.get("WR_WEEK") or d[d.season_type == "REG"].week.max())
+from season_clock import completed_week
+w = int(os.environ.get("WR_WEEK") or completed_week(f"{S}/raw/week_2026.csv", f"{S}/raw/games.csv"))
+if not 4 <= w <= 18:
+    raise ValueError(f"Unsupported 2026 week: {w}")
 json.dump({"week": w}, open(f"{S}/week.json", "w")); print("week", w)
 PY
 

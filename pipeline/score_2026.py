@@ -1,6 +1,6 @@
-"""Score 2026 players: expected rest-of-season PPG from weeks 1-7 stats.
+"""Score 2026 players: expected rest-of-season PPG from the shared model cutoff.
 
-Two ridge models per position, trained on 2015-2025 (4+ games each half):
+Two ridge models per position, trained on 2015-2025 (4+ early games, up to 4 required after the split):
   ppg_only  : late PPG ~ early PPG          (plain regression to the mean)
   full      : late PPG ~ all leading stats  (analyze_stats.py feature set)
 stat_signal = full - ppg_only: what the underlying stats say beyond ordinary regression.
@@ -32,12 +32,20 @@ for r in json.load(open(ROSTERS)):
     for pid in r.get("players") or []:
         owner[pid] = users.get(r["owner_id"])
 
+from wrconf import MODEL_WEEK
+# Limit the minimum to games still possible, including Weeks 15 and 16.
+min_late = min(4, LAST_WEEK - MODEL_WEEK)
 rows = []
 for pos, feats in FEATS.items():
     cols = [f"early_{f}" for f in feats]
-    tr = T[(T.pos == pos) & T.season.between(2015, 2025) & (T.early_games >= 4) & (T.late_games >= 4)]
-    med = tr[cols].median()
+    tr = T[(T.pos == pos) & T.season.between(2015, 2025) & (T.early_games >= 4) & (T.late_games >= min_late) & T.late_ppg.notna()]
+    if len(tr) < 2:
+        raise ValueError(f"{pos}: insufficient historical rows at split {MODEL_WEEK} (minimum {min_late} late games)")
+    med = tr[cols].median().fillna(0)
     cur = T[(T.pos == pos) & (T.season == 2026) & (T.early_games >= 4)].copy()
+
+    if cur.empty:
+        continue
 
     def fit_predict(c):
         sc = StandardScaler().fit(tr[c].fillna(med[c]))

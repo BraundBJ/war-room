@@ -121,8 +121,9 @@ class League:
     # --- team modes ---------------------------------------------------------------------------
     def _modes(self):
         df = pd.DataFrame({"pf": self.pf, "proj": {t: b[0] for t, b in self.base.items()}})
-        z = lambda s: (s - s.mean()) / s.std(ddof=0)
-        df["score"] = z(df.pf) + z(df.proj)
+        z = lambda s: (s - s.mean()) / (s.std(ddof=0) or 1.0)
+        window = df.proj if REST else pd.Series({t: b[1] for t, b in self.base.items()})
+        df["score"] = z(df.pf) + z(window)
         df["mode"] = np.where(df.score.rank(ascending=False) <= 6, "contender", "rebuilder")
         self.mode_table = df.sort_values("score", ascending=False)
         return df["mode"].to_dict()

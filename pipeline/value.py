@@ -39,6 +39,8 @@ UPSIDE_SHARE = 1.0
 # a player produces, not how many seasons are being added up.
 _SEASON = {0: REST / 17, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1}
 for _W in (W_CONTEND, W_REBUILD):
+    if not REST:
+        _W[0] = 0.0
     _tot = sum(_W[h] * _SEASON[h] for h in _W)
     for h in _W:
         _W[h] = _W[h] / _tot

@@ -13,7 +13,7 @@ Usage: python3 -I project.py FEATURES PLAYERS_CSV OUT_DIR
 """
 import os as _os, sys as _sys
 _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
-from wrconf import ROOT, SEASON, WEEK, REST, LATE_MIN, BACK_BY, LAST_WEEK, PLAYOFF  # noqa: E402
+from wrconf import ROOT, SEASON, WEEK, MODEL_WEEK, REST, LATE_MIN, BACK_BY, LAST_WEEK, PLAYOFF  # noqa: E402
 import os
 import sys
 import warnings
@@ -187,7 +187,7 @@ for pos in POS:
             expected_games = qpred * healthy_games + (1 - qpred) * partial_games
             # Direct games challenger (includes zero and partial seasons).
             gm_model = FoldModel(HistGradientBoostingRegressor, past[FEATS], past[f"g{h}"], sample_weight=fw)
-            direct_games = np.clip(gm_model.predict(b[FEATS]), 0, REST if h == 0 else 17)
+            direct_games = np.clip(gm_model.predict(b[FEATS]), 0, LAST_WEEK - MODEL_WEEK if h == 0 else 17)
             r = REPLACEMENT[s][pos]
             sd_fold = max(0.5, sd_fold)
             z = (pred - r) / sd_fold

@@ -142,7 +142,9 @@ for p in players:
 
 # fantasy playoffs, weeks 15-17 (playoff_proj.py): expected PPG, PPG if he plays, availability, opponents
 _PO = ROOT + "/stats/proj/playoff_proj.json"
-PO = json.load(open(_PO))["players"] if os.path.exists(_PO) else {}
+from wrconf import MODEL_WEEK, PLAYOFF_WEEKS
+playoffs = json.load(open(_PO)) if os.path.exists(_PO) else {}
+PO = playoffs.get("players", {}) if playoffs.get("weeks") == PLAYOFF_WEEKS else {}
 for p in players:
     x = PO.get(p["id"])
     if x:
@@ -213,5 +215,17 @@ data = {
     # next week's projections (week_proj.py): sleeper id -> projection if he plays, play chance, expected, floor, ceiling
     "week": json.load(open(ROOT + "/stats/proj/week_proj.json")) if os.path.exists(ROOT + "/stats/proj/week_proj.json") else None,
 }
+data["meta"].update(modelWeek=MODEL_WEEK, playoffWeeks=PLAYOFF_WEEKS, offseason=not REST)
+if not REST or (data["week"] or {}).get("week") != WEEK + 1:
+    data["week"] = None
+if not REST:
+    for p in players:
+        for field in ("proj", "lo", "hi", "sd"):
+            p[field][0] = None
+        for field in ("ph", "gm", "eg"):
+            p[field][0] = 0
+        p["sig"] = p["xp"] = None
+        for field in ("inj", "ol", "po"):
+            p.pop(field, None)
 json.dump(data, open(OUT, "w"), separators=(",", ":"))
 print(len(players), "players", len(teams), "teams", len(log), "trades", round(len(json.dumps(data)) / 1024), "KB")

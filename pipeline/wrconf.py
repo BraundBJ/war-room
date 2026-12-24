@@ -23,7 +23,17 @@ def _week():
         return 7
 
 
-WEEK = max(4, min(16, _week()))          # model needs 4+ weeks in; nothing left to project after 16
-REST = LAST_WEEK - WEEK                  # fantasy weeks left
+# Keep the model split trainable even when the fantasy season is over.
+# The calendar, trade values and next-game UI must never use the capped split.
+WEEK = max(4, min(18, _week()))
+MODEL_WEEK = min(LAST_WEEK - 1, WEEK)
+if WEEK >= LAST_WEEK and not os.environ.get("WR_WEEK"):
+    try:
+        with open(f"{ROOT}/stats/week.json") as state:
+            MODEL_WEEK = min(MODEL_WEEK, int(json.load(state).get("modelWeek", MODEL_WEEK)))
+    except FileNotFoundError:
+        pass
+REST = max(0, LAST_WEEK - WEEK)
+PLAYOFF_WEEKS = list(range(max(PLAYOFF, WEEK + 1), LAST_WEEK + 1))
 LATE_MIN = max(1, min(4, round(0.4 * REST)))   # games that make a "healthy rest of season"
 BACK_BY = LAST_WEEK - LATE_MIN + 1       # must be back by this week to get LATE_MIN games
