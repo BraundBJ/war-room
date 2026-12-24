@@ -761,11 +761,30 @@ function slotVal(overall, y) {
 }
 function buildPicks() {
   const n = L.teams.length, owner = new Map();
-  for (const y of [2027, 2028, 2029]) for (let r = 1; r <= L.rounds; r++) for (const t of L.teams) owner.set(`${y}-${r}-${t.rid}`, t.rid);
+  const draft = L.raw.draft;
+  // With no games played roster order has no bearing on draft order.
+  const slots = new Map();
+  if (L.renewed && draft && ['linear', 'snake'].includes(draft.type)) {
+    for (const [slot, rid] of Object.entries(draft.slot_to_roster_id || {})) slots.set(Number(rid), Number(slot));
+    for (const t of L.teams) {
+      const order = draft.draft_order?.[t.uid];
+      if (!slots.has(t.rid) && order) slots.set(t.rid, Number(order));
+    }
+  }
+  L.orderKnown = L.renewed && L.teams.every(t => Number.isInteger(slots.get(t.rid)) && slots.get(t.rid) >= 1 && slots.get(t.rid) <= n)
+    && new Set(slots.values()).size === n;
+  // Once selections start, don't sell picks that may have already been spent.
+  L.hideDraft = L.renewed && !!draft && ['complete','drafting','paused'].includes(draft.status);
+  for (const y of (L.hideDraft ? [2028, 2029] : [2027, 2028, 2029])) for (let r = 1; r <= L.rounds; r++) for (const t of L.teams) owner.set(`${y}-${r}-${t.rid}`, t.rid);
   (L.raw.traded_picks || []).forEach(tp => { const k = `${tp.season}-${tp.round}-${tp.roster_id}`; if (owner.has(k)) owner.set(k, tp.owner_id); });
   L.picks = [...owner.entries()].map(([k, own]) => {
     const [y, r, orig] = k.split('-').map(Number), ot = L.byRid.get(orig), ow = L.byRid.get(own) || ot;
-    const probs = y === 2027 && ot.sim ? ot.sim.slotP : Array(n).fill(1 / n);
+    let probs = Array(n).fill(1 / n);
+    if (y === 2027 && L.orderKnown) {
+      let slot = slots.get(orig);
+      if (draft.type === 'snake' && r % 2 === 0) slot = n + 1 - slot;
+      probs = probs.map((_, j) => Number(j + 1 === slot));
+    } else if (y === 2027 && !L.renewed && ot.sim) probs = ot.sim.slotP;
     let c = 0, rb = 0, exp = 0;
     probs.forEach((pr, s) => { if (!pr) return; const v = slotVal((r - 1) * n + s + 1, y); c += pr * v[0]; rb += pr * v[1]; exp += pr * (s + 1); });
     return {id: 'pk-' + k, season: y, round: r, orig: ot.name, origRid: orig, o: ow.name, exp, slotP: probs, c, rb,
@@ -776,7 +795,7 @@ function buildPicks() {
 }
 const isPick = id => L.pickById.has(id);
 const pickVal = (k, mode) => mode === 'contender' ? 0 : k.rb;
-const slotLabel = k => k.season === 2027 ? `~${k.round}.${String(Math.max(1, Math.min(L.teams.length, Math.round(k.exp)))).padStart(2, '0')}` : 'avg slot';
+const slotLabel = k => k.season === 2027 && (!L.renewed || L.orderKnown) ? `${L.orderKnown ? '' : '~'}${k.round}.${String(Math.max(1, Math.min(L.teams.length, Math.round(k.exp)))).padStart(2, '0')}` : 'avg slot';
 
 // ---------- league trades ----------
 const MANUAL_FAKE = [['J.J. McCarthy', 'Carson Beck']];
@@ -908,10 +927,18 @@ const rankTxt = p => { const k = rankKey(); return p['rk_' + k] ? `#${p['rk_' + 
 // ---------- load a league ----------
 const API = 'https://api.sleeper.app/v1';
 const getJ = u => fetch(u).then(r => { if (!r.ok) throw new Error(`${r.status} ${u}`); return r.json(); });
+const renewal = lg => OFFSEASON && Number(lg.season) === M.season + 1;
 async function fetchLeagueRaw(id) {
   const lg = await getJ(`${API}/league/${id}`);
   if (!lg) throw new Error('League not found');
   const [users, rosters, tp] = await Promise.all([getJ(`${API}/league/${id}/users`), getJ(`${API}/league/${id}/rosters`), getJ(`${API}/league/${id}/traded_picks`)]);
+  if (renewal(lg)) {
+    const drafts = await getJ(`${API}/league/${id}/drafts`).catch(() => null);
+    const draft = (drafts || []).find(d => Number(d.season) === Number(lg.season) &&
+      Number(d.settings?.rounds) === Number(lg.settings?.draft_rounds || 3));
+    const tx = await getJ(`${API}/league/${id}/transactions/0`).catch(() => []);
+    return {league: lg, users, rosters, traded_picks: tp, matchups: {}, tx: tx || [], draft};
+  }
   const ps = (lg.settings || {}).playoff_week_start || 15;
   const weeks = Array.from({length: Math.max(1, ps - 1)}, (_, i) => i + 1);
   const mus = await Promise.all(weeks.map(w => getJ(`${API}/league/${id}/matchups/${w}`).catch(() => [])));
@@ -921,7 +948,7 @@ async function fetchLeagueRaw(id) {
 }
 function setLeague(raw, {isDefault = false, live = false, meUid = null} = {}) {
   const lg = raw.league, st = lg.settings || {}, sc = lg.scoring_settings || {};
-  L = {id: String(lg.league_id), name: lg.name || 'League', raw, isDefault, live, matchups: raw.matchups || {},
+  L = {renewed: renewal(lg), id: String(lg.league_id), name: lg.name || 'League', raw, isDefault, live, matchups: raw.matchups || {},
        activeLimit: (lg.roster_positions || []).filter(x => !['IR','TAXI'].includes(x)).length,
        def: lineupDef(lg.roster_positions), rounds: Math.max(1, Math.min(5, st.draft_rounds || 3)),
        playoffTeams: st.playoff_teams || 6, playoffStart: st.playoff_week_start || 15, rec: sc.rec ?? 1, teP: sc.bonus_rec_te || 0,
@@ -953,15 +980,23 @@ function setLeague(raw, {isDefault = false, live = false, meUid = null} = {}) {
     (D.teams || []).forEach(dt => { const t = L.teamBy.get(dt.name); if (t && t.roster.length === dt.roster.length && t.roster.every(id => dt.roster.includes(id))) L.pre.set(dt.name, dt.vals); });
   }
   teamMetrics();
-  simulateSeason();
+  if (L.renewed) {
+    L.simInfo = null;
+    L.teams.forEach(t => { t.sim = {expRank: 0}; });
+  } else simulateSeason();
   buildPicks();
   L.trades = raw.tx ? buildTrades(raw.tx) : (D.trades || []);
   P.forEach(p => { p.mv = null; p.mrank = null; });
   const mine = meUid && L.teams.find(t => t.uid === meUid);
   const saved = store.get('wr-team-' + L.id);
-  ME = mine ? mine.name : L.teamBy.has(saved) ? saved : isDefault && L.teamBy.has(M.me) ? M.me : L.teams[0].name;
+  ME = mine ? mine.name : L.teamBy.has(saved) ? saved : (isDefault || String(lg.previous_league_id) === M.leagueId) && L.teamBy.has(M.me) ? M.me : L.teams[0].name;
   TEAMVIEW = ME;
   const warn = [];
+  if (L.renewed) {
+    warn.push('2027 rosters with 2026 model projections. New rookies without model data are excluded. Pick values stop at 2029');
+    if (L.hideDraft) warn.push('2027 draft started or finished, so its picks are excluded');
+    else if (!L.orderKnown) warn.push('2027 order unconfirmed. Picks use average slot values');
+  }
   if (Math.abs(L.rec - 1) > 0.01) warn.push(`this league scores ${L.rec} per catch; projections assume full PPR`);
   if (L.teP) warn.push('TE premium isn\'t modeled');
   if (L.def.flex.some(g => g.pos.has('QB')) || L.def.fixed.QB > 1) warn.push('superflex: QB values use this league\'s lineup');
@@ -1073,9 +1108,9 @@ function renderTeam() {
       ${mine ? '' : `<button type="button" class="more" id="backMine">Back to my team</button>`}</div>
     <div class="stats">
       <div class="stat"><div class="k">Record</div><div class="v">${t.w}-${t.l}${t.tie ? '-' + t.tie : ''}</div><div class="s">${f1(t.pf)} points for</div></div>
-      <div class="stat"><div class="k">Playoff chance</div><div class="v">${pct(t.sim.pPO)}</div><div class="s">${f1(t.sim.expW)}-${f1(t.sim.expL)} projected${L.divs ? ` · win ${esc(t.divName)} ${pct(t.sim.pDiv)}` : ''} · top seed ${pct(t.sim.p1)}</div></div>
+${OFFSEASON ?  `<div class="stat"><div class="k">2027 lineup</div><div class="v">${f1(t.wk)}</div><div class="s">Projected points per week</div></div>` : `      <div class="stat"><div class="k">Playoff chance</div><div class="v">${pct(t.sim.pPO)}</div><div class="s">${f1(t.sim.expW)}-${f1(t.sim.expL)} projected${L.divs ? ` · win ${esc(t.divName)} ${pct(t.sim.pDiv)}` : ''} · top seed ${pct(t.sim.p1)}</div></div>
       <div class="stat"><div class="k">Rest of 2026</div><div class="v">${f0(t.projRos)}</div><div class="s">lineup points, ${ord(rank)} of ${L.teams.length}</div></div>
-      ${playoffLineup(t) != null ? `<div class="stat"><div class="k">Playoff lineup</div><div class="v">${f1(playoffLineup(t))}</div><div class="s">points a week, weeks 15 to 17 · ${ord(poRank(t))} of ${L.teams.length}</div></div>` : ''}
+`}      ${playoffLineup(t) != null ? `<div class="stat"><div class="k">Playoff lineup</div><div class="v">${f1(playoffLineup(t))}</div><div class="s">points a week, remaining playoff games · ${ord(poRank(t))} of ${L.teams.length}</div></div>` : ''}
       <div class="stat"><div class="k">Window</div><div class="v">${winTxt(windowOf(t))}</div><div class="s">lineup rank ${windowOf(t).rk.map((k, j) => `${WIN_LAB[j].toLowerCase()} ${ord(k)}`).join(', ')}</div></div>
       <div class="stat"><div class="k">Future value</div><div class="v">${f0(plRb + pickRb)}</div><div class="s">rebuilder: players ${f0(plRb)} + picks ${f0(pickRb)}</div></div>
       ${(() => { const x = leagueIdx().get(t.name); return x ? `<div class="stat"><div class="k">Vs league average</div><div class="v">${f0(x.iNow)} / ${f0(x.iFut)}</div><div class="s">now / future, 100 = average · direction ${dirTxt(x.dir)}</div></div>` : ''; })()}
@@ -1083,8 +1118,8 @@ function renderTeam() {
     <div class="panel"><h3>Roster</h3>
       <div class="tw"><table data-key="roster"><thead><tr><th>Player</th><th>2026 PPG</th><th>Rest of 2026</th><th>Playoff PPG</th><th>Trend</th><th>Value to ${who}</th><th>Win now</th><th>Contender</th><th>Rebuilder</th><th class="l">Sell by</th><th>Market</th><th>vs market</th><th>Signal</th><th class="l">Opportunity</th></tr></thead><tbody>${roster.map(row).join('')}</tbody></table></div></div>
     <div class="grid2">
-      <div class="panel"><h3>Seed odds</h3><div class="legend"><span><i style="background:var(--accent)"></i>Playoff seed</span><span><i style="background:var(--muted);opacity:.45"></i>Outside</span></div>${finishChart(t)}</div>
-      <div class="panel"><h3>Picks</h3>
+${L.renewed ? '' : `      <div class="panel"><h3>Seed odds</h3><div class="legend"><span><i style="background:var(--accent)"></i>Playoff seed</span><span><i style="background:var(--muted);opacity:.45"></i>Outside</span></div>${finishChart(t)}</div>
+`}      <div class="panel"><h3>Picks</h3>
         ${ks.length ? `<div class="tw"><table data-key="teampicks"><thead><tr><th>Pick</th><th>Slot</th><th>Contender</th><th>Rebuilder</th><th>Market</th></tr></thead><tbody>${ks.map(k => `<tr><td class="l" data-s="${k.season}${k.round}"><b>${esc(k.n)}</b></td><td>${slotLabel(k)}</td><td>${f0(k.c)}</td><td>${f0(k.rb)}</td><td>${f0(k.mv)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No picks in 2027 to 2029.</p>'}</div>
       <div class="panel"><h3>Best additions for ${who}</h3>
         ${adds.length ? `<div class="tw"><table data-key="adds"><thead><tr><th>Player</th><th class="l">Owner</th><th>Value to ${who}</th><th>${mode === 'contender' ? 'Contender' : 'Rebuilder'}</th><th>Market</th></tr></thead><tbody>${adds.map(a => `<tr>${plCell(a.p)}${ownerCell(a.p)}<td data-v="${a.v.toFixed(0)}"><b>${f0(a.v)}</b></td><td>${f0(ourVal(a.p, mode))}</td><td>${f0(a.p.mv)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">Working out values…</p>'}</div>
@@ -1588,15 +1623,15 @@ function renderLeague() {
   const si = L.simInfo;
   document.getElementById('v-league').innerHTML = `
     <div><h2>${esc(L.name)}</h2></div>
-    <div class="tw"><table data-key="league"><thead><tr><th>Team</th><th>Record</th><th>Points for</th><th class="l">Division</th><th>Projected record</th><th>Playoffs</th><th>Win division</th><th>Top seed</th><th>Projected seed</th><th>Rest of 2026 pts</th><th>Playoff lineup</th><th class="l">Mode</th><th>Now value</th><th>Future value</th><th>Future rank</th><th>Future w/o picks</th><th>Now index</th><th>Future index</th><th>Direction</th><th>Pick value</th><th>Core age</th></tr></thead>
-    <tbody>${rows.map(r => `<tr>${teamCell(r.t.name)}<td data-v="${r.t.w + r.t.tie / 2}">${r.t.w}-${r.t.l}${r.t.tie ? '-' + r.t.tie : ''}</td><td>${f1(r.t.pf)}</td><td class="l">${esc(r.t.divName || '—')}</td><td data-v="${r.t.sim.expW.toFixed(2)}">${f1(r.t.sim.expW)}-${f1(r.t.sim.expL)}</td><td data-v="${r.t.sim.pPO}" ${tipA(L.pfSpot && L.divs ? `Division ${pct(r.t.sim.pDiv)} · points-for spot ${pct(r.t.sim.pPF)}` : '')}><b>${pct(r.t.sim.pPO)}</b></td><td data-v="${r.t.sim.pDiv || 0}">${L.divs ? pct(r.t.sim.pDiv) : '—'}</td><td data-v="${r.t.sim.p1}">${pct(r.t.sim.p1)}</td><td data-v="${r.t.sim.expRank}">${r.t.sim.expRank.toFixed(1)}</td><td>${f0(r.t.projRos)}</td><td data-v="${playoffLineup(r.t) ?? -1}" ${tipA('Best lineup, average points a week in weeks 15 to 17: ' + (poRank(r.t) ? ord(poRank(r.t)) + ' of ' + n : '—'))}>${f1(playoffLineup(r.t))}</td><td class="l">${modeChip(r.t.mode)}</td><td>${f0(r.now)}</td><td><b>${f0(r.fut)}</b></td><td>${futRank.indexOf(r.t.name) + 1}</td><td>${f0(LI.get(r.t.name).futNP)}</td><td data-v="${LI.get(r.t.name).iNow.toFixed(1)}">${f0(LI.get(r.t.name).iNow)}</td><td data-v="${LI.get(r.t.name).iFut.toFixed(1)}">${f0(LI.get(r.t.name).iFut)}</td><td data-v="${LI.get(r.t.name).dir.toFixed(1)}" ${tipA('Future index minus now index: positive = built for later, negative = built for now')}>${dirTxt(LI.get(r.t.name).dir)}</td><td>${f0(r.kr)}</td><td>${r.age ? r.age.toFixed(1) : '—'}</td></tr>`).join('')}</tbody></table></div>
+${L.renewed ?  `<div class="tw"><table data-key="offseason"><thead><tr><th>Team</th><th>2027 lineup PPG</th><th>Future value</th><th>Pick value</th></tr></thead><tbody>${rows.slice().sort((a,b)=>b.fut-a.fut).map(r=>`<tr>${teamCell(r.t.name)}<td>${f1(r.t.wk)}</td><td>${f0(r.fut)}</td><td>${f0(r.kr)}</td></tr>`).join('')}</tbody></table></div>` : `    <div class="tw"><table data-key="league"><thead><tr><th>Team</th><th>Record</th><th>Points for</th><th class="l">Division</th><th>Projected record</th><th>Playoffs</th><th>Win division</th><th>Top seed</th><th>Projected seed</th><th>Rest of 2026 pts</th><th>Playoff lineup</th><th class="l">Mode</th><th>Now value</th><th>Future value</th><th>Future rank</th><th>Future w/o picks</th><th>Now index</th><th>Future index</th><th>Direction</th><th>Pick value</th><th>Core age</th></tr></thead>
+    <tbody>${rows.map(r => `<tr>${teamCell(r.t.name)}<td data-v="${r.t.w + r.t.tie / 2}">${r.t.w}-${r.t.l}${r.t.tie ? '-' + r.t.tie : ''}</td><td>${f1(r.t.pf)}</td><td class="l">${esc(r.t.divName || '—')}</td><td data-v="${r.t.sim.expW.toFixed(2)}">${f1(r.t.sim.expW)}-${f1(r.t.sim.expL)}</td><td data-v="${r.t.sim.pPO}" ${tipA(L.pfSpot && L.divs ? `Division ${pct(r.t.sim.pDiv)} · points-for spot ${pct(r.t.sim.pPF)}` : '')}><b>${pct(r.t.sim.pPO)}</b></td><td data-v="${r.t.sim.pDiv || 0}">${L.divs ? pct(r.t.sim.pDiv) : '—'}</td><td data-v="${r.t.sim.p1}">${pct(r.t.sim.p1)}</td><td data-v="${r.t.sim.expRank}">${r.t.sim.expRank.toFixed(1)}</td><td>${f0(r.t.projRos)}</td><td data-v="${playoffLineup(r.t) ?? -1}" ${tipA('Best lineup, average points per remaining playoff week: ' + (poRank(r.t) ? ord(poRank(r.t)) + ' of ' + n : '—'))}>${f1(playoffLineup(r.t))}</td><td class="l">${modeChip(r.t.mode)}</td><td>${f0(r.now)}</td><td><b>${f0(r.fut)}</b></td><td>${futRank.indexOf(r.t.name) + 1}</td><td>${f0(LI.get(r.t.name).futNP)}</td><td data-v="${LI.get(r.t.name).iNow.toFixed(1)}">${f0(LI.get(r.t.name).iNow)}</td><td data-v="${LI.get(r.t.name).iFut.toFixed(1)}">${f0(LI.get(r.t.name).iFut)}</td><td data-v="${LI.get(r.t.name).dir.toFixed(1)}" ${tipA('Future index minus now index: positive = built for later, negative = built for now')}>${dirTxt(LI.get(r.t.name).dir)}</td><td>${f0(r.kr)}</td><td>${r.age ? r.age.toFixed(1) : '—'}</td></tr>`).join('')}</tbody></table></div>
     <div class="legend"><span>Now value: contender values of players only</span><span>Future value: rebuilder values of players plus picks</span><span>Index: 100 = league average, so now and future compare directly</span><span>Direction: future index minus now index</span><span>${si.weeksLeft ? `Simulated ${si.weeksLeft} regular-season weeks left, 6,000 times` : 'Regular season complete'}</span>${L.pfSpot && L.divs ? '<span>Playoffs: 3 division winners and the next 2 best records, seeded 1-5 by record; seed 6 is the most points for among the rest</span>' : ''}</div>
     <div class="panel"><h3>Playoff seed odds</h3>
       ${isCompact() ? heatStrip(rows.map(r => { const mx = r.t.sim.rankP.indexOf(Math.max(...r.t.sim.rankP));
           return {title: `<button type="button" class="tname" data-team="${esc(r.t.name)}">${esc(r.t.label)}</button>`, meta: `playoffs ${pct(r.t.sim.pPO)} · most likely seed ${mx + 1}`, p: r.t.sim.rankP, tip: esc(r.t.label) + ' seed'}; }), n, k => k + 1, L.pfSpot && L.divs ? 'Chance (%) of each seed: 1-5 by record (division winners guaranteed a spot), 6 most points for' : 'Chance (%) of each seed') :
       `<div class="tw"><table data-key="finish"><thead><tr><th>Team</th>${Array.from({length: n}, (_, k) => `<th>Seed ${k + 1}</th>`).join('')}</tr></thead>
       <tbody>${rows.map(r => `<tr>${teamCell(r.t.name)}${r.t.sim.rankP.map((v, k) => heatTd(v, `${esc(r.t.label)}, seed ${k + 1}: <b>${pct(v)}</b>`, v >= 0.005 ? pct(v) : '')).join('')}</tr>`).join('')}</tbody></table></div>`}</div>
-    <div class="panel"><h3>Contention window</h3>
+`}    <div class="panel"><h3>Contention window</h3>
       <div class="tw"><table data-key="window"><thead><tr><th>Team</th>${WIN_LAB.map(l => `<th>${l}</th>`).join('')}<th class="l">Best year</th></tr></thead>
       <tbody>${rows.map(r => { const w = windowOf(r.t); return `<tr>${teamCell(r.t.name)}${w.pts.map((v, j) => heatTd((n - w.rk[j]) / Math.max(1, n - 1), `${esc(r.t.label)}, ${WIN_LAB[j]}: ${f1(v)} a week, ${ord(w.rk[j])} of ${n}`, `${f1(v)} <span class="mut">${ord(w.rk[j])}</span>`)).join('')}<td class="l" data-v="${w.best}">${winTxt(w)}</td></tr>`; }).join('')}</tbody></table></div>
       <div class="legend"><span>Projected starting lineup points a week, with each player's chance of being healthy</span><span>Current players only: rookies from future picks are not counted, so pick-heavy teams look weaker in 2028-2029 than they are</span><span>▲ / ▼ rank 3+ spots better / worse by 2029</span></div></div>
@@ -1618,13 +1653,13 @@ function renderPicks() {
   
   document.getElementById('v-picks').innerHTML = `
     <div><h2>Rookie picks</h2><p class="lede">Draft capital is future value only. Contender value is zero; market value remains separate.</p></div>
-    <div class="panel"><h3>Projected 2027 draft order</h3>
+${L.renewed && (L.hideDraft || !L.orderKnown) ?  `<p>${L.hideDraft ? '2027 picks excluded after the draft starts.' : 'No confirmed 2027 order. Picks use the average of all slots.'}</p>` : `    <div class="panel"><h3>${L.orderKnown ? 'Sleeper' : 'Projected'} 2027 draft order</h3>
       ${isCompact() ? heatStrip(firsts.map(k => ({title: `<button type="button" class="tname" data-team="${esc(k.orig)}">${esc((L.teamBy.get(k.orig) || {}).label || k.orig)}</button>`,
           meta: `${k.o !== k.orig ? `owned by ${esc(k.o)} · ` : ''}expected 1.${String(Math.round(k.exp)).padStart(2, '0')} · top 3 ${pct(k.slotP.slice(0, 3).reduce((a, b) => a + b, 0))}`, p: k.slotP, tip: esc(k.orig)})), n, k => k + 1, 'Chance (%) of each first-round pick, 1.01 to 1.' + String(n).padStart(2, '0')) :
       `<div class="tw"><table data-key="draftodds"><thead><tr><th>Original team</th><th class="l">Pick owner</th><th>Expected slot</th><th>Top 3</th>${Array.from({length: n}, (_, s) => `<th>1.${String(s + 1).padStart(2, '0')}</th>`).join('')}</tr></thead>
       <tbody>${firsts.map(k => `<tr>${teamCell(k.orig)}<td class="l">${esc(k.o)}${k.o !== k.orig ? ' <span class="chip">traded</span>' : ''}</td><td data-v="${k.exp}"><b>${k.exp.toFixed(1)}</b></td><td data-v="${k.slotP.slice(0, 3).reduce((a, b) => a + b, 0)}">${pct(k.slotP.slice(0, 3).reduce((a, b) => a + b, 0))}</td>${k.slotP.map((v, s) => heatTd(v, `${esc(k.orig)} at 1.${String(s + 1).padStart(2, '0')}: <b>${pct(v)}</b>`, v >= 0.005 ? pct(v) : '')).join('')}</tr>`).join('')}</tbody></table></div>`}
-      <div class="legend"><span>Projected order: ${firsts.map((k, i) => `${i + 1}. ${esc(k.orig)}${k.o !== k.orig ? ` (to ${esc(k.o)})` : ''}`).join(' · ')}</span><span>Order = reverse final regular-season standings</span></div></div>
-    <div class="grid2">
+      <div class="legend"><span>Projected order: ${firsts.map((k, i) => `${i + 1}. ${esc(k.orig)}${k.o !== k.orig ? ` (to ${esc(k.o)})` : ''}`).join(' · ')}</span><span>${L.orderKnown ? 'Sleeper draft slots' : 'Estimate from reverse regular-season standings. Playoff results can change the order.'}</span></div></div>
+`}    <div class="grid2">
       <div class="panel"><h3>Pick capital by team</h3><div class="tw"><table data-key="pickcap"><thead><tr><th>Team</th><th>Picks</th><th>Firsts</th><th>Contender</th><th>Rebuilder</th><th>Market</th></tr></thead><tbody>${byTeam.map(r => `<tr>${teamCell(r.t.name)}<td>${r.n}</td><td>${r.firsts}</td><td>${f0(r.c)}</td><td><b>${f0(r.r)}</b></td><td>${f0(r.mv)}</td></tr>`).join('')}</tbody></table></div></div>
       <div class="panel"><h3>Value by slot, 2027 draft</h3>
         <div class="tw tall"><table data-key="slotval"><thead><tr><th>Slot</th><th>Hit rate</th><th>Star rate</th><th>Contender</th><th>Rebuilder</th></tr></thead><tbody>${SL.slice(0, Math.min(SL.length, L.rounds * 12)).map((r, i) => { const v = slotVal(Math.round(i * n / 12) + 1, 2027); return `<tr><td><b>${r.slot}</b></td><td>${pct(r.hit)}</td><td>${pct(r.star)}</td><td>${f0(v[0])}</td><td>${f0(v[1])}</td></tr>`; }).join('')}</tbody></table></div>
@@ -2285,7 +2320,9 @@ async function loadLeagueId(id, meUid = null) {
   setStatus('Loading league from Sleeper…');
   try {
     const raw = await fetchLeagueRaw(id);
-    if (String(raw.league.season) !== '2026') throw new Error('That league is not a 2026 league.');
+    if (Number(raw.league.season) !== M.season && !renewal(raw.league))
+      throw new Error('Choose the model season or its offseason renewal.');
+    if (!raw.rosters?.length) throw new Error('No rosters have been assigned yet.');
     setLeague(raw, {isDefault: id === M.leagueId, live: true, meUid});
     const u = new URL(location.href); if (id === M.leagueId) u.searchParams.delete('league'); else u.searchParams.set('league', id);
     history.replaceState(null, '', u); store.set('wr-league', id);
@@ -2302,8 +2339,9 @@ document.getElementById('lgForm').addEventListener('submit', async e => {
   try {
     const u = await getJ(`${API}/user/${encodeURIComponent(v)}`);
     if (!u) throw new Error('no such user');
-    const ls = await getJ(`${API}/user/${u.user_id}/leagues/nfl/2026`);
-    list.innerHTML = ls.length ? ls.map(l => `<button type="button" class="lgpick" data-id="${l.league_id}" data-uid="${u.user_id}"><b>${esc(l.name)}</b><span class="mut">${l.total_rosters} teams</span></button>`).join('') : '<p class="empty">No 2026 leagues for that user.</p>';
+    const years = OFFSEASON ? [M.season + 1, M.season] : [M.season];
+    const ls = (await Promise.all(years.map(y => getJ(`${API}/user/${u.user_id}/leagues/nfl/${y}`).catch(() => [])))).flat().filter(Boolean);
+    list.innerHTML = ls.length ? ls.map(l => `<button type="button" class="lgpick" data-id="${l.league_id}" data-uid="${u.user_id}"><b>${esc(l.name)}</b><span class="mut">${esc(l.season)} · ${l.total_rosters} teams</span></button>`).join('') : '<p class="empty">No leagues found for the supported seasons.</p>';
     list.querySelectorAll('.lgpick').forEach(b => b.addEventListener('click', () => loadLeagueId(b.dataset.id, b.dataset.uid)));
   } catch (err) { list.innerHTML = `<p class="empty">Couldn't find that user.</p>`; }
 });
