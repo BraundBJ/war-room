@@ -44,8 +44,8 @@ jobs:
           python - <<'PY'
           import json, math, pandas as pd
           d=json.load(open('work/site/data.json'))
-          assert d['meta']['modelVersion'] in ('valuation-v3','valuation-v4')
-          if d['meta']['modelVersion']=='valuation-v4':
+          assert d['meta']['modelVersion'] in ('valuation-v3','valuation-v4','valuation-v5')
+          if d['meta']['modelVersion'] in ('valuation-v4','valuation-v5'):
               assert len(d['picks'])==108
               assert all(p['c']==0 and math.isfinite(p['rb']) and p['rb']>=0 for p in d['picks'])
               assert any(p['rb']>0 for p in d['picks'])

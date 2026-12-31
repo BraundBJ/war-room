@@ -10,7 +10,7 @@ extrapolate past the oldest ages in training, and the old players who are left a
   R(k)  = log(PPG k years later / PPG now) for those who play, same features (linear).
 
 For each projected player and horizon h (2027 = 1 ... 2031 = 5), the empirical number is computed
-from his age now and his current level (rest-of-2026 projection). From the position's cliff onset,
+from his current age and season scoring level. From the position's cliff onset,
 healthy chance and PPG are pulled down to the empirical value whenever the model is higher
 (phased in over two years). The model is never pushed up. Originals are kept as *_model columns.
 
@@ -19,6 +19,7 @@ Usage: python3 -I age_cliffs.py RAW_DIR PROJECTIONS_CSV
 import os as _os, sys as _sys
 _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
 from wrconf import ROOT, SEASON, WEEK, REST, LATE_MIN, BACK_BY, LAST_WEEK, PLAYOFF  # noqa: E402
+from aging_level import MIN_GAMES, season_level
 import glob
 import sys
 import numpy as np
@@ -56,7 +57,7 @@ pl = pd.read_csv(f"{RAW}/players.csv", low_memory=False)
 bd = dict(zip(pl.gsis_id, pd.to_datetime(pl.birth_date, errors="coerce")))
 S["age"] = [(pd.Timestamp(f"{s}-09-01") - bd[p]).days / 365.25 if p in bd and pd.notna(bd[p]) else np.nan for p, s in zip(S.player_id, S.season)]
 S = S[S.age.notna()]
-q = S[S.games >= 8].copy()
+q = S[S.games >= MIN_GAMES].copy()
 q["rank"] = q.groupby(["season", "pos"]).ppg.rank(ascending=False)
 base = q[q["rank"] <= q.pos.map(TOPN)].copy()
 lvl = base.groupby("pos").ppg.median()
@@ -78,8 +79,8 @@ for pos in POS:
         nx = idx.reindex(pd.MultiIndex.from_arrays([bb.player_id, bb.season + k]))
         g = nx.games.fillna(0).values
         X = feats(bb.age, bb.ppg, pos)
-        clf = LogisticRegression(C=1.0, max_iter=2000).fit(X, (g >= 8).astype(int))
-        ok = g >= 8
+        clf = LogisticRegression(C=1.0, max_iter=2000).fit(X, (g >= MIN_GAMES).astype(int))
+        ok = g >= MIN_GAMES
         reg = LinearRegression().fit(X[ok], np.log(np.maximum(nx.ppg.values[ok], 1) / bb.ppg.values[ok]))
         models[(pos, k)] = (clf, reg)
     ages = np.arange(23, 39, 2)
@@ -91,7 +92,9 @@ for h in range(1, MAXK + 1):
     for c in (f"phealthy{h}", f"ppg{h}", f"ppg{h}_p10", f"ppg{h}_p90"):
         if f"{c}_model" not in P:
             P[f"{c}_model"] = P[c]
-level = P["ppg0_model"] if "ppg0_model" in P else P["ppg0"]
+# The historical denominator was a season average. A one-game forecast
+# in December must not cap all five years of scoring and availability.
+P["aging_level_ppg"] = level = season_level(P)
 for h in range(1, MAXK + 1):
     for pos in POS:
         m = (P.pos == pos) & P.age.notna()
@@ -106,7 +109,7 @@ for h in range(1, MAXK + 1):
         ph_m, ppg_m = P.loc[m, f"phealthy{h}_model"].values, P.loc[m, f"ppg{h}_model"].values
         ph = ph_m - w * np.maximum(0, ph_m - e_ph)
         ppg = ppg_m - w * np.maximum(0, ppg_m - e_ppg)
-        ratio = np.where(ppg_m > 0, ppg / ppg_m, 1)
+        ratio = np.divide(ppg, ppg_m, out=np.ones_like(ppg), where=ppg_m > 0)
         P.loc[m, f"phealthy{h}"] = ph
         P.loc[m, f"ppg{h}"] = ppg
         P.loc[m, f"ppg{h}_p10"] = P.loc[m, f"ppg{h}_p10_model"].values * ratio
@@ -119,6 +122,8 @@ for h in range(1, MAXK + 1):
 for h in range(2, MAXK + 1):
     for pos in POS:
         m = (P.pos == pos) & P.age.notna()
+        if not m.any():
+            continue
         age_h = P.loc[m, "age"].values + h
         # Starter-derived optimistic floors are only justified for established starters.
         proven = (P.loc[m, "e_games"].fillna(0).values >= min(6, WEEK)) & (P.loc[m, "e_ppg"].fillna(0).values >= lvl[pos])
@@ -144,7 +149,7 @@ for h in range(2, MAXK + 1):
         floor_ppg = prev * np.exp(reg1.predict(X1))
         cur = P.loc[m, f"ppg{h}"].values
         new = np.where(young, np.maximum(cur, floor_ppg), cur)
-        ratio = np.where(cur > 0, new / cur, 1)
+        ratio = np.divide(new, cur, out=np.ones_like(new), where=cur > 0)
         P.loc[m, f"ppg{h}"] = new
         for c in (f"ppg{h}_p10", f"ppg{h}_p90"):
             P.loc[m, c] = P.loc[m, c].values * ratio

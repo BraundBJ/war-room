@@ -18,7 +18,7 @@ get() { [ -s "$2" ] && [ "${3:-}" != fresh ] && return 0; curl -sSfL --retry 3 -
 MODE="${MODE:-full}"
 # A forced week cannot safely reuse another week's features.
 if [ -n "${WR_WEEK:-}" ]; then MODE=full; fi
-if [ "$MODE" = light ] && { [ ! -s "$S/proj/projections_2026.csv" ] || [ ! -s "$S/features.parquet" ] || [ ! -s "$S/week.json" ] || ! head -n 1 "$S/proj/projections_2026.csv" | grep -q "partial_games5"; }; then
+if [ "$MODE" = light ] && { [ ! -s "$S/proj/projections_2026.csv" ] || [ ! -s "$S/features.parquet" ] || [ ! -s "$S/week.json" ] || ! head -n 1 "$S/proj/projections_2026.csv" | grep -q 'partial_games5.*aging_level_ppg'; }; then
   echo "no cached weekly model: running the full build"; MODE=full
 fi
 if [ "$MODE" = light ]; then

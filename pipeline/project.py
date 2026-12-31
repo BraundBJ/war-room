@@ -152,7 +152,7 @@ def replacement_at(season):
 REPLACEMENT = {s: replacement_at(s) for s in range(2015, LAST_FULL + 1)}
 for pos in POS:
     D = X[X.pos == pos]
-    out = cur[cur.pos == pos][["player_id", "name", "pos", "age", "exp", "e_games", "e_ppg", "p1_ppg"]].copy()
+    out = cur[cur.pos == pos][["player_id", "name", "pos", "age", "exp", "e_games", "e_ppg", "p1_ppg", "p1_games"]].copy()
     for h in (0, 1, 2, 3):
         tr = D[D.season <= LAST_T[h]]
         w = 0.5 ** ((LAST_T[h] - tr.season) / 6)

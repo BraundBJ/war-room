@@ -406,7 +406,7 @@ __SUCCESSION_CSS__
       <div class="tw"><table id="mCv"></table></div>
       <h3>Valuation backtest</h3><p>Historical walk-forward predictions versus realized above-replacement points. Each fold trains on labels available before its season; the baseline uses observed current or prior-season PPG. These tests cover horizons 0–3 before later aging adjustments, not the entire final five-year valuation.</p><div class="tw"><table id="mValueCv"></table></div>
       <p>Ranges are 10th to 90th percentile outcomes. Past age 27 the models can only hold or lower a player's projection as he ages. 2030 and 2031 extend the 2029 projection with historical aging curves by position and age: how often a healthy player stays healthy, how often an injured one returns, and how PPG changes from one year to the next.</p>
-      <p><b>Age cliffs.</b> The models alone underrate how fast older players fall off, because few players reach their mid 30s and the ones who do are survivors. So every fantasy-relevant season from 1999 to 2025 is used to measure, by position, age and scoring level, how often a player still has a healthy (8+ game) season one to five years later, with retirements and releases counted as misses, and how his PPG changes. From the cliff age (RB 27, WR and TE 29, QB 32) projections are pulled down to those rates whenever the model is higher. A starting RB at 29 has about a 35% chance of a healthy season three years later; at 33, about 12%.</p>
+      <p><b>Age cliffs.</b> The models alone underrate how fast older players fall off, because few players reach their mid 30s and the ones who do are survivors. So every fantasy-relevant season from 1999 to 2025 is used to measure, by position, age and scoring level, how often a player still has a healthy (8+ game) season one to five years later, with retirements and releases counted as misses, and how his PPG changes. The starting point is season-to-date scoring. For fewer than eight games, prior-season games fill the gap, followed by the annual projection if needed. Remaining-week forecasts affect only this season. From the cliff age (RB 27, WR and TE 29, QB 32) projections are pulled down to those rates whenever the model is higher. A starting RB at 29 has about a 35% chance of a healthy season three years later; at 33, about 12%.</p>
       <h3>Signals</h3>
       <p>The signal compares what a player's usage this season predicts for the rest of the year (target share, carry share, snap share, volume) with what his scoring alone predicts. Usage is stable week to week and leads future points; touchdowns and efficiency mostly regress. Positive means usage is ahead of scoring.</p>
       <h3>Partial games</h3>
@@ -1718,7 +1718,7 @@ function renderSignals() {
     ${L.isDefault ? `<div><h2>Buy low, sell high</h2></div>
     ${histReady() ? `<div class="grid2"><div class="panel"><h3>Buy low</h3>${mvTable('buy', 'buylow')}</div><div class="panel"><h3>Sell high</h3>${mvTable('sell', 'sellhigh')}</div></div>
     <div class="legend"><span>Buy low: market down 12%+ over 4 weeks while our value held 10+ points better</span><span>Sell high: market up 12%+ while ours lagged 10+ points</span></div>`
-      : `<p class="empty">Starts ${histStartTxt()}, once two weeks of value history exist.</p>`}` : ''}
+      : `<p class="empty">Starts ${histStartTxt()}, once two weeks of values from the current model are available.</p>`}` : ''}
     <div><h2>Who to pick up</h2></div>
     <div class="controls"><span class="mut">Rank for</span><div class="seg" id="sPick" role="group" aria-label="Rank pickups for">${(OFFSEASON ? [['long', 'Long term']] : [['now', 'This season'], ['long', 'Long term']]).map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${sPick === v}">${t}</button>`).join('')}</div></div>
     <div class="panel"><div class="tw"><table data-key="pickups"><thead><tr><th>Player</th><th>${sPick === 'long' ? 'Rebuilder' : 'Win now'}</th><th>Rest of 2026</th><th>Playoff PPG</th><th>2026 PPG</th><th>${sPick === 'long' ? 'Win now' : 'Rebuilder'}</th><th>Trend</th><th class="l">Why now</th></tr></thead>
@@ -2176,9 +2176,16 @@ function renderStudy() {
 // ---------- value history (history.json, packed daily from the history branch; default league only) ----------
 const DAY = 864e5, sgPct = x => x == null ? '—' : (x > 0.005 ? '+' : x < -0.005 ? '−' : '') + Math.abs(Math.round(x * 100)) + '%';
 const histOK = () => HIST && L && L.isDefault;
-const histSpan = () => histOK() ? (Date.parse(HIST.dates[HIST.dates.length - 1]) - Date.parse(HIST.dates[0])) / DAY : 0;
-const histReady = () => (histOK() ? histSpan() : 0) >= 14;
-const histStartTxt = () => { const d0 = HIST && HIST.dates.length ? new Date(Date.parse(HIST.dates[0]) + 14 * DAY) : null;
+const histFirst = () => {
+  if (!histOK() || !HIST.dates.length) return null;
+  const versions = HIST.versions || HIST.dates.map(() => "valuation-v1");
+  const version = M.modelVersion || "valuation-v1";
+  if (versions[versions.length - 1] !== version) return null;
+  return HIST.dates[versions.indexOf(version)];
+};
+const histSpan = () => histFirst() ? (Date.parse(HIST.dates[HIST.dates.length - 1]) - Date.parse(histFirst())) / DAY : 0;
+const histReady = () => histSpan() >= 14;
+const histStartTxt = () => { const d0 = histFirst() ? new Date(Date.parse(histFirst()) + 14 * DAY) : null;
   return d0 ? d0.toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'}) : 'two weeks after the first snapshot'; };
 // 4-week change (2 weeks minimum): market vs ours (your mode). Buy low: market fell 12%+ and ours held 10+ points
 // better. Sell high: market rose 12%+ and ours lagged by 10+ points.
