@@ -15,6 +15,9 @@ cp "$REPO/data/rookie_by_slot.csv" "$WR_ROOT/rookie/results/by_slot.csv"
 cp "$REPO/data/site_study.json" "$WR_ROOT/rookie/results/"
 
 get() { [ -s "$2" ] && [ "${3:-}" != fresh ] && return 0; curl -sSfL --retry 3 -o "$2.tmp" "$1" && mv "$2.tmp" "$2" || { rm -f "$2.tmp"; echo "skip $1"; }; }
+# Optional evidence for the expanded board only. Never serve a stale contract file on failure.
+rm -f "$S/raw/expanded_contracts.parquet"
+get https://github.com/nflverse/nflverse-data/releases/download/contracts/historical_contracts.parquet "$S/raw/expanded_contracts.parquet" fresh
 MODE="${MODE:-full}"
 # A forced week cannot safely reuse another week's features.
 if [ -n "${WR_WEEK:-}" ]; then MODE=full; fi

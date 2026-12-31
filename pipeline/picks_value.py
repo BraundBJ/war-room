@@ -123,6 +123,11 @@ sims = strength[None, :] + rng.normal(0, SD, (20000, len(names)))
 ranks = sims.argsort(axis=1).argsort(axis=1) + 1  # 1 = weakest team -> first pick
 slot_prob = {n: np.bincount(ranks[:, i], minlength=TEAMS + 1)[1:] / len(sims) for i, n in enumerate(names)}
 
+# Override simulation once the CTESPN placement matchups are known.
+from draft_finish import placement
+for rid, possible in placement(rosters, LG, WEEK).items():
+    slot_prob[rid2name[rid]] = np.array([float(i in possible)/len(possible) for i in range(1, TEAMS+1)])
+
 # ---- all picks and current owners ---------------------------------------------------------------------
 owner = {(y, r, rid): rid for y in (2027, 2028, 2029) for r in range(1, ROUNDS + 1) for rid in rid2name}
 for t in json.load(open(f"{LG}/league_1313707182407024640_traded_picks.json")):

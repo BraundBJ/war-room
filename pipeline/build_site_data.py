@@ -164,7 +164,7 @@ hit = pd.read_csv(ROOT + "/rookie/results/by_slot.csv", dtype={"slot": str}).set
 slot_rows = []
 for sl in PK["slots"]:
     h = hit.loc[sl["slot"]] if sl["slot"] in hit.index else None
-    slot_rows.append({"slot": sl["slot"], "c27": round(sl["c27"] * SC_C), "r27": round(sl["r27"] * SC_R),
+    slot_rows.append({"slot": sl["slot"], "rookiePAR": r(sl.get("y1")), "c27": round(sl["c27"] * SC_C), "r27": round(sl["r27"] * SC_R),
                       "c28": round(sl.get("c28", 0) * SC_C), "r28": round(sl.get("r28", 0) * SC_R),
                       "c29": round(sl.get("c29", 0) * SC_C), "r29": round(sl.get("r29", 0) * SC_R),
                       "hit": None if h is None else round(float(h["hit_rate%"]) / 100, 3),

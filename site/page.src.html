@@ -202,7 +202,6 @@ dialog.pv::backdrop { background: rgba(10, 16, 13, .45); }
 td.wrapc { white-space: normal; min-width: 160px; }
 .rk { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .up { color: var(--good); font-weight: 700; } .dn { color: var(--bad); font-weight: 700; }
-td.tr { text-align: center; }
 .chip.fa { background: var(--good-soft); color: var(--good); }
 thead th { cursor: pointer; user-select: none; } thead th:hover { color: var(--ink); }
 th.s-asc::after { content: " ↑"; } th.s-desc::after { content: " ↓"; }
@@ -243,7 +242,6 @@ body.compact .tw td.ol, body.compact .tw td.who, body.compact .tw td.wrapc, body
 body.compact .tw td.ol[data-v="0"] { display: none; }
 body.compact .tw td.heat { text-align: center; border-radius: 4px; padding: 3px 0; min-width: 0; }
 body.compact .rng { display: none; }
-body.compact td.tr { text-align: left; }
 body.compact nav.tabs a { font-size: 15px; padding: 8px 9px 9px; }
 body.compact header.top .bar, body.compact header.top #lgPanel, body.compact header.top #lgStatus { transition: none; }
 body.compact header.top.scrolled .bar, body.compact header.top.scrolled #lgPanel, body.compact header.top.scrolled #lgStatus { display: none; }
@@ -295,11 +293,13 @@ table.cmp thead th { white-space: normal; min-width: 120px; }
 table.cmp tr.sec th { padding-top: 12px; color: var(--ink); font-weight: 600; }
 .rlist { display: grid; }
 __SUCCESSION_CSS__
+__EXPANDED_CSS__
 </style>
 
 <header class="top">
   <div class="wrap">
     <div class="bar">
+      <button type="button" class="hdrbtn" hidden id="seasonSwitch"></button>
       <h1 class="brand">The Braundculator<small id="asof">2026 season</small></h1>
       <div class="picker">
         <button type="button" class="lgbtn" id="lgBtn" aria-expanded="false" aria-controls="lgPanel"><span class="mut">League</span> <b id="lgName">…</b> ▾</button>
@@ -323,6 +323,7 @@ __SUCCESSION_CSS__
       <a href="#picks" data-tab="picks">Picks</a>
       <a href="#study" data-tab="study">Draft study</a>
       <a href="#succession" data-tab="succession">Succession</a>
+      <a href="#succession-expanded" data-tab="succession-expanded">Succession Expanded</a>
       <a href="#signals" data-tab="signals">Signals</a>
       <a href="#method" data-tab="method">How it works</a>
     </nav>
@@ -344,7 +345,6 @@ __SUCCESSION_CSS__
         <button type="button" data-v="" aria-pressed="true">All</button><button type="button" data-v="QB" aria-pressed="false">QB</button><button type="button" data-v="RB" aria-pressed="false">RB</button><button type="button" data-v="WR" aria-pressed="false">WR</button><button type="button" data-v="TE" aria-pressed="false">TE</button><button type="button" data-v="FLEX" aria-pressed="false">FLEX</button>
       </div>
       <select id="pOwner" aria-label="Owner"></select>
-      <select id="pTrend" aria-label="Trend"><option value="">Any trend</option><option value="up">Trending up</option><option value="down">Trending down</option></select>
     </div>
     <div class="tw tall"><table id="pTable"></table></div>
     <button class="more" id="pMore" type="button">Show all players</button>
@@ -384,6 +384,7 @@ __SUCCESSION_CSS__
   <section class="view" id="v-picks" hidden></section>
   <section class="view study" id="v-study" hidden></section>
   <section class="view" id="v-succession" hidden></section>
+  <section class="view" id="v-succession-expanded" hidden></section>
   <section class="view" id="v-signals" hidden></section>
 
   <section class="view" id="v-method" hidden>
@@ -410,17 +411,15 @@ __SUCCESSION_CSS__
       <h3>Signals</h3>
       <p>The signal compares what a player's usage this season predicts for the rest of the year (target share, carry share, snap share, volume) with what his scoring alone predicts. Usage is stable week to week and leads future points; touchdowns and efficiency mostly regress. Positive means usage is ahead of scoring.</p>
       <h3>Partial games</h3>
-      <p>Games a player left early with an injury (his snap share fell below half his norm and he then missed the next game or was on the injury report) are dropped from his averages. They still show on his trend chart, greyed out.</p>
+      <p>Games a player left early with an injury (his snap share fell below half his norm and he then missed the next game or was on the injury report) are dropped from his averages. They still show on his weekly chart, greyed out.</p>
       <h3>Opportunity</h3>
       <p>Return timing comes from about 2,500 absences since 2012: how many games players listed Out with each injury type actually missed. IR means at least four games; torn ACLs and Achilles end the season. A player is gaining when a teammate at his position who held a real role is out, and at risk once that teammate is likely back.</p>
       <h3>Picks</h3>
       <p>Each slot's value is the average lineup value that players taken there produced in their first three seasons, scored in this league's format. Slots that rest on few distinct players, like 1.01, are pulled toward a smooth curve across all slots, so a few great or terrible classes don't set the price. Picks add future/rebuilder value directly in trades and have zero contender value; they cannot score current-season lineup points. Career years four and five retain the original provisional 100% and 95% multipliers on the third-year outcome, not measured outcomes. The reconstructed sample was insufficient to validate a replacement curve.</p>
       <h3>Season simulator</h3>
-      <p>The rest of the regular season is played 6,000 times on the league's real schedule from Sleeper. Each team's weekly score is its projected lineup (the same week-by-week simulation as everything else), nudged a quarter of the way toward how it has actually scored, plus team-level uncertainty and the league's own week-to-week spread. Ties in record break on points for. In CTESPN the three division winners and the next two best records make the playoffs and are seeded 1 to 5 by record; the sixth seed is the most points for among everyone else. The projected 2027 rookie draft order is the reverse of the final regular-season standings, so it doesn't account for playoff results or lotteries.</p>
+      <p>The rest of the regular season is played 6,000 times on the league's real schedule from Sleeper. Each team's weekly score is its projected lineup (the same week-by-week simulation as everything else), nudged a quarter of the way toward how it has actually scored, plus team-level uncertainty and the league's own week-to-week spread. Ties in record break on points for. In CTESPN the three division winners and the next two best records make the playoffs and are seeded 1 to 5 by record; the sixth seed is the most points for among everyone else. CTESPN non-playoff teams pick by reverse record, with lower points scored first for ties. Playoff teams pick in reverse order of finish. Unsettled placement games split the two slots evenly. Confirmed Sleeper slots take priority.</p>
       <h3>Team rankings</h3>
       <p>Now value adds up contender values of each roster's players only. Future value adds up rebuilder values of players and picks, so draft capital counts toward a team's future; Future w/o picks leaves picks out. The raw totals can't be compared with each other: each scale tops out at 10,000 separately, and draft picks count only toward future value. The now and future indexes put each team against the league average (100), and Direction is future index minus now index: positive teams are built for later, negative teams for now.</p>
-      <h3>Trends</h3>
-      <p>A player is trending up when his last three full games beat his earlier games by 5 or more points of target share (carry share for RBs) or 10 or more points of snap share, and down for the reverse. New opportunity lists players whose teammate at the position is out, or whose role just jumped, ranked by the size of the change, so a backup who suddenly starts ranks above a star who added a few targets.</p>
       <h3>Your league</h3>
       <p>Use the League button to load any Sleeper league by username or league ID; the share link opens the page on that league. Everything league-specific is rebuilt in your browser from live Sleeper data: lineup slots (including superflex), team count, rosters, picks, schedule and trades. Replacement level comes from that league's actual waiver wire. Player projections are the same for every league and assume full PPR, so half-PPR scoring and TE premium aren't modeled.</p>
       <h3>Trade scores</h3>
@@ -449,6 +448,7 @@ __SUCCESSION_CSS__
 <dialog class="pv" id="pv" aria-labelledby="pvName"><div class="pv-in" id="pvBody"></div></dialog>
 
 <script id="succession-data" type="application/json">__SUCCESSION_DATA__</script>
+<script id="expanded-data" type="application/json">__EXPANDED_DATA__</script>
 <script id="data" type="application/json">__DATA__</script>
 <script>
 (() => {
@@ -470,8 +470,27 @@ const ord = n => n + ((n % 100 >= 11 && n % 100 <= 13) ? 'th' : ({1: 'st', 2: 'n
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const tipA = html => `data-tip="${esc(html)}"`;
 // fantasy playoffs, weeks 15-17: expected points per week (chance he plays x healthy PPG x matchup)
-const OFFSEASON = WEEKS[0] === 0;
-const PO_WEEKS = M.playoffWeeks ?? [15, 16, 17].filter(w => w > M.throughWeek);
+const PREVIEW = WEEKS[0] === 1 && new URLSearchParams(location.search).get('season') !== '2026';
+const OFFSEASON = PREVIEW || WEEKS[0] === 0;
+if (M.restWeeks === 1) {
+  const toggle = document.getElementById('seasonSwitch');
+  toggle.hidden = false;
+  toggle.textContent = PREVIEW ? 'View Week 17' : '2027 offseason';
+  toggle.onclick = () => {
+    const url = new URL(location.href);
+    if (PREVIEW) { url.searchParams.set('season','2026'); url.searchParams.delete('league'); }
+    else url.searchParams.delete('season');
+    url.hash = 'week';
+    location.assign(url);
+  };
+}
+if (OFFSEASON) {
+  WEEKS[0] = W.contender[0] = W.rebuilder[0] = 0;
+  document.querySelector('[data-tab="week"]').textContent = 'Offseason';
+  document.querySelector('#fGoal [value="contender"]').textContent = 'Contend in 2027';
+}
+const futureHorizons = OFFSEASON ? HZ.slice(1) : HZ;
+const PO_WEEKS = OFFSEASON ? [] : M.playoffWeeks ?? [15, 16, 17].filter(w => w > M.throughWeek);
 const mTxt = f => f >= 1.03 ? `good matchup, +${Math.round((f - 1) * 100)}%` : f <= 0.97 ? `tough matchup, ${Math.round((f - 1) * 100)}%` : 'average matchup';
 const poTip = p => `<b>${f1(p.po.i)} PPG if he plays</b><br>` + p.po.w.map((w, i) => `Week ${PO_WEEKS[i]}: ${w[0] ? `${w[1] ? 'vs' : '@'} ${w[0]}, ${mTxt(w[2])}, plays ${pct(w[3])}` : 'bye'}`).join('<br>') + `<br>${f1(p.po.e)} expected a week, counting the chance he misses games`;
 const poCell = p => p.po ? `<td data-v="${p.po.i}" ${tipA(poTip(p))}>${f1(p.po.i)}${p.po.a < 0.8 ? `<span class="mut"> · plays ${pct(p.po.a)}</span>` : ''}</td>` : '<td data-v="-1">—</td>';
@@ -634,7 +653,7 @@ const winTxt = w => w.rk.every(k => k <= 3) ? 'Every year' : `${WIN_LAB[w.best]}
 
 // player values for this league's lineup (the default league uses the precomputed ones)
 function computeValues() {
-  if (L.isDefault) { P.forEach(p => Object.assign(p, p.base)); L.scaleC = M.scaleC; L.scaleR = M.scaleR; return; }
+  if (L.isDefault && !PREVIEW) { P.forEach(p => Object.assign(p, p.base)); L.scaleC = M.scaleC; L.scaleR = M.scaleR; return; }
   const raw = P.map(p => {
     const r = L.repl[p.p] ?? 0, v = {c: 0, cl: 0, ch: 0, rb: 0, rl: 0, rh: 0};
     for (const h of HZ) {
@@ -680,7 +699,7 @@ function teamMetrics() {
   L.teams.forEach(t => { t.wk = lineupPts(t.roster, OFFSEASON ? 1 : 0); t.projRos = t.wk * WEEKS[0]; });
   const z = xs => { const m = xs.reduce((a, b) => a + b, 0) / xs.length, sd = Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length) || 1; return xs.map(x => (x - m) / sd); };
   const zp = z(L.teams.map(t => t.pf)), zr = z(L.teams.map(t => OFFSEASON ? t.wk : t.projRos));
-  const score = L.teams.map((t, i) => zp[i] + zr[i]);
+  const score = L.teams.map((t, i) => (OFFSEASON ? 0 : zp[i]) + zr[i]);
   const cut = score.slice().sort((a, b) => b - a)[Math.ceil(L.teams.length / 2) - 1];
   L.teams.forEach((t, i) => { t.mode = score[i] >= cut ? 'contender' : 'rebuilder'; });
 }
@@ -754,6 +773,7 @@ function seedOrder(wins, pf, idx) {
 }
 
 // ---------- rookie picks ----------
+__OFFSEASON_JS__
 const SL = D.slots || [];
 function slotVal(overall, y) {
   const n = L.teams.length, x = (overall - 1) * 12 / n + 1, kc = 'c' + String(y).slice(2), kr = 'r' + String(y).slice(2);
@@ -778,7 +798,13 @@ function buildPicks() {
   L.orderKnown = L.renewed && L.teams.every(t => Number.isInteger(slots.get(t.rid)) && slots.get(t.rid) >= 1 && slots.get(t.rid) <= n)
     && new Set(slots.values()).size === n;
   // Once selections start, don't sell picks that may have already been spent.
-  L.hideDraft = L.renewed && !!draft && ['complete','drafting','paused'].includes(draft.status);
+  const taken = L.raw.selections;
+  const liveDraft = L.renewed && ['paused','drafting'].includes(draft?.status);
+  const spent = new Set(Array.isArray(taken) ? taken.map(p=>Number(p.pick_no)) : []);
+  L.hideDraft = L.renewed && (draft?.status==='complete' || (liveDraft &&
+    (!L.orderKnown || !Array.isArray(taken) || spent.size !== taken.length ||
+     [...spent].some(i=>!Number.isInteger(i)||i<1||i>n*L.rounds))));
+  L.placed = L.teams.every(t=>t.sim.placement);
   for (const y of (L.hideDraft ? [2028, 2029] : [2027, 2028, 2029])) for (let r = 1; r <= L.rounds; r++) for (const t of L.teams) owner.set(`${y}-${r}-${t.rid}`, t.rid);
   (L.raw.traded_picks || []).forEach(tp => { const k = `${tp.season}-${tp.round}-${tp.roster_id}`; if (owner.has(k)) owner.set(k, tp.owner_id); });
   L.picks = [...owner.entries()].map(([k, own]) => {
@@ -787,19 +813,28 @@ function buildPicks() {
     if (y === 2027 && L.orderKnown) {
       let slot = slots.get(orig);
       if (draft.type === 'snake' && r % 2 === 0) slot = n + 1 - slot;
+      if (spent.has((r-1)*n+slot)) return null;
       probs = probs.map((_, j) => Number(j + 1 === slot));
     } else if (y === 2027 && !L.renewed && ot.sim) probs = ot.sim.slotP;
     let c = 0, rb = 0, exp = 0;
     probs.forEach((pr, s) => { if (!pr) return; const v = slotVal((r - 1) * n + s + 1, y); c += pr * v[0]; rb += pr * v[1]; exp += pr * (s + 1); });
     return {id: 'pk-' + k, season: y, round: r, orig: ot.name, origRid: orig, o: ow.name, exp, slotP: probs, c, rb,
       n: `${y} ${ord(r)}` + (orig === own ? '' : ` (${ot.name})`)};
-  });
+  }).filter(Boolean);
   L.pickById = new Map(L.picks.map(k => [k.id, k]));
   L.teams.forEach(t => { t.picks = L.picks.filter(k => k.o === t.name).map(k => k.id); });
 }
 const isPick = id => L.pickById.has(id);
 const pickVal = (k, mode) => mode === 'contender' ? 0 : k.rb;
-const slotLabel = k => k.season === 2027 && (!L.renewed || L.orderKnown) ? `${L.orderKnown ? '' : '~'}${k.round}.${String(Math.max(1, Math.min(L.teams.length, Math.round(k.exp)))).padStart(2, '0')}` : 'avg slot';
+const slotLabel = k => {
+  if (k.season!==2027 || (L.renewed && !L.orderKnown)) return 'avg slot';
+  const fmt = v => k.round+'.'+String(v).padStart(2,'0');
+  if (L.placed) {
+    const possible = k.slotP.flatMap((v,i)=>v?[i+1]:[]);
+    return possible.map(fmt).join(' or ');
+  }
+  return (L.orderKnown?'':'~')+fmt(Math.round(k.exp));
+};
 
 // ---------- league trades ----------
 const MANUAL_FAKE = [['J.J. McCarthy', 'Carson Beck']];
@@ -845,6 +880,7 @@ function applyMarket(map) {
   });
 }
 async function loadMarket() {
+  const activeLeague = L;
   const qbs = (L.def.fixed.QB >= 2 || L.def.flex.some(g => g.pos.has('QB'))) ? 2 : 1;
   const ppr = [0, 0.5, 1].reduce((a, b) => Math.abs(b - L.rec) < Math.abs(a - L.rec) ? b : a, 1);
   const nT = Math.max(8, Math.min(16, L.teams.length));
@@ -852,8 +888,8 @@ async function loadMarket() {
   try {
     const d = await fetch(`https://api.fantasycalc.com/values/current?isDynasty=true&numQbs=${qbs}&numTeams=${nT}&ppr=${ppr}`).then(r => r.json());
     const map = {}; d.forEach(x => { const k = x.player.position === 'PICK' ? x.player.name : x.player.sleeperId; if (k) map[k] = x.value; });
-    applyMarket(map); renderAll();
-  } catch (e) { if (!L.market) applyMarket({}); }
+    if (L===activeLeague) { applyMarket(map); renderAll(); }
+  } catch (e) { if (L===activeLeague && !L.market) applyMarket({}); }
 }
 
 // ---------- usage trends: last 3 healthy games vs the rest of the season ----------
@@ -862,18 +898,11 @@ P.forEach(p => {
   if (g.length < 5) { p.tr = null; return; }
   const last = g.slice(-3), prev = g.slice(0, -3);
   const avg = (a, i) => { const v = a.map(r => r[i]).filter(x => x != null); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
-  const sn = [avg(prev, 2), avg(last, 2)], sh = p.p === 'QB' ? [null, null] : [avg(prev, 3), avg(last, 3)], pp = [avg(prev, 1), avg(last, 1)];
+  const sn = [avg(prev, 2), avg(last, 2)], sh = p.p === 'QB' ? [null, null] : [avg(prev, 3), avg(last, 3)];
   const ds = sn[0] != null && sn[1] != null ? sn[1] - sn[0] : 0, dh = sh[0] != null && sh[1] != null ? sh[1] - sh[0] : 0;
-  const up = dh >= 0.05 || ds >= 0.10, down = dh <= -0.05 || ds <= -0.10;
-  p.tr = {dir: up && !down ? 1 : down && !up ? -1 : 0, ds, dh, sn, sh, pp, score: dh + ds / 2};
+  p.tr = {ds, dh, sn, sh};
 });
 const shareName = p => p.p === 'RB' ? 'carry share' : p.p === 'QB' ? '' : 'target share';
-const trCell = p => {
-  const t = p.tr; if (!t) return '<td class="tr" data-v="-99"><span class="mut">—</span></td>';
-  const tip = `<b>Last 3 vs earlier games</b><br>Snaps ${pct(t.sn[0])} → ${pct(t.sn[1])}` + (t.sh[0] != null ? `<br>${shareName(p)} ${pct(t.sh[0])} → ${pct(t.sh[1])}` : '') + `<br>PPG ${f1(t.pp[0])} → ${f1(t.pp[1])}`;
-  return `<td class="tr" data-v="${t.score.toFixed(3)}" ${tipA(tip)}>${t.dir > 0 ? '<span class="up">▲</span>' : t.dir < 0 ? '<span class="dn">▼</span>' : '<span class="mut">•</span>'}</td>`;
-};
-
 // ---------- value to a team ----------
 const valCache = new Map(), pending = new Map();
 // value of player p to team `name`, in a given mode (contender / rebuilder); null while being worked out
@@ -941,13 +970,16 @@ async function fetchLeagueRaw(id) {
     const draft = (drafts || []).find(d => Number(d.season) === Number(lg.season) &&
       Number(d.settings?.rounds) === Number(lg.settings?.draft_rounds || 3));
     const tx = await getJ(`${API}/league/${id}/transactions/0`).catch(() => []);
-    return {league: lg, users, rosters, traded_picks: tp, matchups: {}, tx: tx || [], draft};
+    const selections = draft && ['paused','drafting'].includes(draft.status)
+      ? await getJ(`${API}/draft/${draft.draft_id}/picks`).catch(()=>null) : null;
+    return {league: lg, users, rosters, traded_picks: tp, matchups: {}, tx: tx || [], draft, selections};
   }
   const ps = (lg.settings || {}).playoff_week_start || 15;
-  const weeks = Array.from({length: Math.max(1, ps - 1)}, (_, i) => i + 1);
+  const weeks = Array.from({length: String(id) === M.leagueId ? 17 : Math.max(1, ps - 1)}, (_, i) => i + 1);
   const mus = await Promise.all(weeks.map(w => getJ(`${API}/league/${id}/matchups/${w}`).catch(() => [])));
   const txs = await Promise.all(Array.from({length: 19}, (_, w) => getJ(`${API}/league/${id}/transactions/${w}`).catch(() => [])));
-  return {league: lg, users, rosters, traded_picks: tp,
+  const bracket = String(id)===M.leagueId ? await getJ(`${API}/league/${id}/winners_bracket`).catch(()=>[]) : [];
+  return {league: lg, users, rosters, traded_picks: tp, bracket,
     matchups: Object.fromEntries(weeks.map((w, i) => [w, (mus[i] || []).map(m => [m.roster_id, m.matchup_id, m.points || 0, (m.starters || []).filter(x => x && x !== '0')])])), tx: txs.flat()};
 }
 function setLeague(raw, {isDefault = false, live = false, meUid = null} = {}) {
@@ -979,7 +1011,7 @@ function setLeague(raw, {isDefault = false, live = false, meUid = null} = {}) {
   computeRanks();
   // precomputed team values are only valid while the roster matches the weekly build
   L.pre = null;
-  if (isDefault) {
+  if (isDefault && !PREVIEW) {
     L.pre = new Map();
     (D.teams || []).forEach(dt => { const t = L.teamBy.get(dt.name); if (t && t.roster.length === dt.roster.length && t.roster.every(id => dt.roster.includes(id))) L.pre.set(dt.name, dt.vals); });
   }
@@ -988,6 +1020,7 @@ function setLeague(raw, {isDefault = false, live = false, meUid = null} = {}) {
     L.simInfo = null;
     L.teams.forEach(t => { t.sim = {expRank: 0}; });
   } else simulateSeason();
+  if (!L.renewed) applyPlacement(raw, L.teams);
   buildPicks();
   L.trades = raw.tx ? buildTrades(raw.tx) : (D.trades || []);
   P.forEach(p => { p.mv = null; p.mrank = null; });
@@ -998,7 +1031,7 @@ function setLeague(raw, {isDefault = false, live = false, meUid = null} = {}) {
   const warn = [];
   if (L.renewed) {
     warn.push('2027 rosters with 2026 model projections. New rookies without model data are excluded. Pick values stop at 2029');
-    if (L.hideDraft) warn.push('2027 draft started or finished, so its picks are excluded');
+    if (L.hideDraft) warn.push('2027 draft complete or live selections unavailable. Its picks are excluded');
     else if (!L.orderKnown) warn.push('2027 order unconfirmed. Picks use average slot values');
   }
   if (Math.abs(L.rec - 1) > 0.01) warn.push(`this league scores ${L.rec} per catch; projections assume full PPR`);
@@ -1013,6 +1046,7 @@ function setLeague(raw, {isDefault = false, live = false, meUid = null} = {}) {
   renderAll();
   setStatus('');
   loadMarket();
+  if (!document.getElementById('v-succession-expanded').hidden) renderExpanded();
 }
 function setStatus(msg) {
   const el = document.getElementById('lgStatus');
@@ -1106,7 +1140,7 @@ function renderTeam() {
   const rank = L.teams.slice().sort((a, b) => b.projRos - a.projRos).findIndex(x => x.name === t.name) + 1;
   const ks = t.picks.map(id => L.pickById.get(id)).filter(Boolean).sort((a, b) => a.season - b.season || a.round - b.round);
   const pickRb = ks.reduce((a, k) => a + k.rb, 0), plRb = roster.reduce((a, r) => a + (r.p.rb || 0), 0);
-  const row = r => `<tr>${plCell(r.p)}<td data-v="${r.p.ppg ?? -1}">${f1(r.p.ppg)}<span class="mut"> /${r.p.g}g</span></td><td>${f1(r.p.proj[0])}</td>${poCell(r.p)}${trCell(r.p)}${valCell(t.name, r.p)}${wnCell(r.p)}<td>${f0(r.p.c)}</td><td>${f0(r.p.rb)}</td>${sbCell(r.p)}${mkCells(r.p, mode)}${sigCell(r.p)}${olCell(r.p)}</tr>`;
+  const row = r => `<tr>${plCell(r.p)}<td data-v="${r.p.ppg ?? -1}">${f1(r.p.ppg)}<span class="mut"> /${r.p.g}g</span></td><td>${f1(r.p.proj[OFFSEASON ? 1 : 0])}</td>${OFFSEASON ? `<td>${f1(r.p.proj[2])}</td>` : poCell(r.p)}${valCell(t.name, r.p)}${OFFSEASON?'':wnCell(r.p)}<td>${f0(r.p.c)}</td><td>${f0(r.p.rb)}</td>${sbCell(r.p)}${mkCells(r.p, mode)}${sigCell(r.p)}${olCell(r.p)}</tr>`;
   document.getElementById('v-team').innerHTML = `
     <div class="teamhead"><div><h2>${esc(t.label)}</h2><p class="lede keep">${esc(t.name)} · ${modeChip(mode)} · values use ${mode} weights</p></div>
       ${mine ? '' : `<button type="button" class="more" id="backMine">Back to my team</button>`}</div>
@@ -1120,9 +1154,9 @@ ${OFFSEASON ?  `<div class="stat"><div class="k">2027 lineup</div><div class="v"
       ${(() => { const x = leagueIdx().get(t.name); return x ? `<div class="stat"><div class="k">Vs league average</div><div class="v">${f0(x.iNow)} / ${f0(x.iFut)}</div><div class="s">now / future, 100 = average · direction ${dirTxt(x.dir)}</div></div>` : ''; })()}
     </div>
     <div class="panel"><h3>Roster</h3>
-      <div class="tw"><table data-key="roster"><thead><tr><th>Player</th><th>2026 PPG</th><th>Rest of 2026</th><th>Playoff PPG</th><th>Trend</th><th>Value to ${who}</th><th>Win now</th><th>Contender</th><th>Rebuilder</th><th class="l">Sell by</th><th>Market</th><th>vs market</th><th>Signal</th><th class="l">Opportunity</th></tr></thead><tbody>${roster.map(row).join('')}</tbody></table></div></div>
+      <div class="tw"><table data-key="roster"><thead><tr><th>Player</th><th>2026 PPG</th>${OFFSEASON?'<th>2027 PPG</th><th>2028 PPG</th>':'<th>Rest of 2026</th><th>Playoff PPG</th>'}<th>Value to ${who}</th>${OFFSEASON?'':'<th>Win now</th>'}<th>Contender</th><th>Rebuilder</th><th class="l">Sell by</th><th>Market</th><th>vs market</th><th>Signal</th><th class="l">Opportunity</th></tr></thead><tbody>${roster.map(row).join('')}</tbody></table></div></div>
     <div class="grid2">
-${L.renewed ? '' : `      <div class="panel"><h3>Seed odds</h3><div class="legend"><span><i style="background:var(--accent)"></i>Playoff seed</span><span><i style="background:var(--muted);opacity:.45"></i>Outside</span></div>${finishChart(t)}</div>
+${OFFSEASON ? '' : `      <div class="panel"><h3>Seed odds</h3><div class="legend"><span><i style="background:var(--accent)"></i>Playoff seed</span><span><i style="background:var(--muted);opacity:.45"></i>Outside</span></div>${finishChart(t)}</div>
 `}      <div class="panel"><h3>Picks</h3>
         ${ks.length ? `<div class="tw"><table data-key="teampicks"><thead><tr><th>Pick</th><th>Slot</th><th>Contender</th><th>Rebuilder</th><th>Market</th></tr></thead><tbody>${ks.map(k => `<tr><td class="l" data-s="${k.season}${k.round}"><b>${esc(k.n)}</b></td><td>${slotLabel(k)}</td><td>${f0(k.c)}</td><td>${f0(k.rb)}</td><td>${f0(k.mv)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No picks in 2027 to 2029.</p>'}</div>
       <div class="panel"><h3>Best additions for ${who}</h3>
@@ -1157,7 +1191,7 @@ const statusChip = w => !w.st ? '' : `<span class="inj ${w.st === 'Questionable'
 let wkPos = '';
 function renderWeek() {
   const el = document.getElementById('v-week');
-  if (OFFSEASON) { el.innerHTML = '<h2>Offseason</h2><p class="empty">The fantasy championship is over. Trade values now use 2027–2031. Load the renewed league from League when it becomes available.</p>'; return; }
+  if (OFFSEASON) return renderOffseason(el);
   if (!WK) { el.innerHTML = '<div><h2>This week</h2></div><p class="empty">Weekly projections arrive with the next build.</p>'; return; }
   const me = L.teamBy.get(ME), mu = (L.matchups || {})[WK.week] || [];
   const byRid = new Map(mu.map(m => [m[0], m]));
@@ -1204,7 +1238,7 @@ function renderWeek() {
 }
 
 // ---------- players view ----------
-let pPos = '', pSort = 'c', pDir = -1, pAll = false, pTrend = '';
+let pPos = '', pSort = 'c', pDir = -1, pAll = false;
 const pOwner = document.getElementById('pOwner');
 const POSF = (pos, p) => !pos || (pos === 'FLEX' ? p.p !== 'QB' : p.p === pos);
 function fillOwner(sel) {
@@ -1214,13 +1248,15 @@ function fillOwner(sel) {
   sel.value = [...sel.options].some(o => o.value === cur) ? cur : '';
 }
 const ownOK = (own, p) => !own || (own === '__fa' ? p.o === 'Free agent' : own === '__notme' ? p.o !== ME : p.o === own);
-const trOK = (tf, p) => !tf || (tf === 'up' ? p.tr && p.tr.dir > 0 : p.tr && p.tr.dir < 0);
 const COLS = [
   ['n', 'Player', p => p.n], ['o', 'Owner', p => p.o], ['ppg', '2026 PPG', p => p.ppg], ['r0', 'Rest of 2026', p => p.proj[0]], ['po', 'Playoff PPG', p => p.po ? p.po.i : null],
-  ['tr', 'Trend', p => p.tr ? p.tr.score : null], ['r1', '2027 PPG', p => p.proj[1]], ['h1', 'Healthy 2027', p => p.ph[1]],
+  ['r1', '2027 PPG', p => p.proj[1]], ['h1', 'Healthy 2027', p => p.ph[1]],
   ['wn', 'Win now', p => winNow(p)], ['c', 'Contender', p => p.c], ['rb', 'Rebuilder', p => p.rb], ['sb', 'Sell by', p => (sellBy(p) || {}).h ?? null], ['vt', 'Value to you', p => valTo(ME, p)],
   ['mv', 'Market', p => p.mv], ['gap', 'vs market', p => p.mv == null ? null : (ourVal(p, (L.teamBy.get(ME) || {}).mode) || 0) - p.mv], ['mv4', '4-week move', p => (histMove(p.id) || {}).dm ?? null],
   ['sig', 'Signal', p => p.sig], ['ol', 'Opportunity', p => p.ol ? ({gain: 4, risk: 3, q: 2, out: 1})[p.ol.kind] : null]];
+if (OFFSEASON) {
+  for (const key of ['r0','po','wn']) COLS.splice(COLS.findIndex(c=>c[0]===key),1);
+}
 // ---------- compare players (up to 4, remembered in this browser) ----------
 let CMP = (() => { try { return (JSON.parse(store.get('wr-compare') || '[]') || []).filter(id => typeof id === 'string'); } catch (e) { return []; } })();
 const saveCmp = () => store.set('wr-compare', JSON.stringify(CMP));
@@ -1244,18 +1280,18 @@ function renderCompare() {
       ${txt('Owner', ps.map(p => esc(p.o || 'Free agent')))}
       ${txt('Rank', ps.map(p => rankTxt(p)))}
       ${sec('Value')}
-      ${row('Win now (this season only)', ps.map(p => winNow(p)), f0)}
+      ${OFFSEASON?'':row('Win now (this season only)', ps.map(p => winNow(p)), f0)}
       ${row('Contender', ps.map(p => p.c), f0)}
       ${row('Rebuilder', ps.map(p => p.rb), f0)}
       ${row('Market', ps.map(p => p.mv), f0)}
       <tr><th class="l" scope="row">Value to ${esc(ME)}</th>${ps.map(p => valCell(ME, p)).join('')}</tr>
       ${txt('Sell by', ps.map(p => { const sb = sellBy(p); return sb ? SELL_LAB[sb.h] : '—'; }))}
-      ${sec('This season')}
-      ${row('Rest of 2026 PPG', ps.map(p => p.proj[0]), f1)}
-      ${row('Playoff PPG, remaining weeks', ps.map(p => p.po ? p.po.i : null), f1)}
-      ${row('Playoff chance he plays', ps.map(p => p.po ? p.po.a : null), pct)}
+      ${OFFSEASON?'':sec('This season')}
+      ${OFFSEASON?'':row('Rest of 2026 PPG', ps.map(p => p.proj[0]), f1)}
+      ${OFFSEASON?'':row('Playoff PPG, remaining weeks', ps.map(p => p.po ? p.po.i : null), f1)}
+      ${OFFSEASON?'':row('Playoff chance he plays', ps.map(p => p.po ? p.po.a : null), pct)}
       ${sec('By season: value above replacement (PPG if healthy · chance of a healthy season)')}
-      ${HZ.map(h => `<tr><th class="l" scope="row">${hz[h]}</th>${(() => { const v = ps.map(p => par(p, h)), b = best(v);
+      ${futureHorizons.map(h => `<tr><th class="l" scope="row">${hz[h]}</th>${(() => { const v = ps.map(p => par(p, h)), b = best(v);
         return ps.map((p, i) => `<td class="${b != null && v[i] === b ? 'num-good' : ''}">${v[i] == null ? '—' : `<b>${f0(v[i])}</b> <span class="mut">${f1(p.proj[h])} · ${pct(p.ph[h])}</span>`}</td>`).join(''); })()}</tr>`).join('')}
     </tbody></table></div>
     <div class="legend"><span>Green: best of the group</span><span>Value above replacement: expected games x expected points above a replacement starter, counting upside</span></div>`
@@ -1274,7 +1310,7 @@ function renderPlayers() {
   renderCompare();
   const q = document.getElementById('pSearch').value.trim().toLowerCase(), own = pOwner.value;
   const mode = (L.teamBy.get(ME) || {}).mode;
-  const rows = P.filter(p => POSF(pPos, p) && (!q || p.n.toLowerCase().includes(q)) && ownOK(own, p) && trOK(pTrend, p));
+  const rows = P.filter(p => POSF(pPos, p) && (!q || p.n.toLowerCase().includes(q)) && ownOK(own, p));
   const get = COLS.find(c => c[0] === pSort)[2];
   rows.sort((a, b) => { const x = get(a), y = get(b); if (x == null) return 1; if (y == null) return -1; return (typeof x === 'string' ? x.localeCompare(y) : x - y) * pDir; });
   const shown = pAll ? rows : rows.slice(0, 150);
@@ -1284,15 +1320,14 @@ function renderPlayers() {
   const mc = maxC();
   document.getElementById('pTable').innerHTML = `<thead><tr>${th}</tr></thead><tbody>${shown.map(p => `<tr>
     ${plCell(p)}${ownerCell(p)}<td>${f1(p.ppg)}<span class="mut"> /${p.g}g</span></td>
-    <td>${f1(p.proj[0])}</td>${poCell(p)}${trCell(p)}<td ${tipA(`10th to 90th percentile: ${f1(p.lo[1])} to ${f1(p.hi[1])}`)}>${f1(p.proj[1])}</td><td>${pct(p.ph[1])}</td>
-    ${wnCell(p)}<td ${tipA(`Range ${f0(p.cl)} to ${f0(p.ch)}`)}><b>${f0(p.c)}</b>${rangeBar(p.c || 0, p.cl || 0, p.ch || 0, mc)}</td><td>${f0(p.rb)}</td>${sbCell(p)}
+    ${OFFSEASON?'':`<td>${f1(p.proj[0])}</td>${poCell(p)}`}<td ${tipA(`10th to 90th percentile: ${f1(p.lo[1])} to ${f1(p.hi[1])}`)}>${f1(p.proj[1])}</td><td>${pct(p.ph[1])}</td>
+    ${OFFSEASON?'':wnCell(p)}<td ${tipA(`Range ${f0(p.cl)} to ${f0(p.ch)}`)}><b>${f0(p.c)}</b>${rangeBar(p.c || 0, p.cl || 0, p.ch || 0, mc)}</td><td>${f0(p.rb)}</td>${sbCell(p)}
     ${valCell(ME, p)}${mkCells(p, mode)}${moveCell(p)}${sigCell(p)}${olCell(p)}</tr>`).join('')}</tbody>`;
   document.querySelectorAll('#pTable th button').forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.k; if (pSort === k) pDir = -pDir; else { pSort = k; pDir = (k === 'n' || k === 'o' || k === 'sb') ? 1 : -1; } renderPlayers(); }));
 }
 document.getElementById('pSearch').addEventListener('input', renderPlayers);
 pOwner.addEventListener('change', renderPlayers);
-document.getElementById('pTrend').addEventListener('change', e => { pTrend = e.target.value; renderPlayers(); });
 document.querySelectorAll('#pPos button').forEach(b => b.addEventListener('click', () => {
   pPos = b.dataset.v; document.querySelectorAll('#pPos button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); renderPlayers(); }));
 document.getElementById('pMore').addEventListener('click', () => { pAll = true; renderPlayers(); });
@@ -1362,7 +1397,7 @@ function verdictCard(res) {
     ${res.dropped.length ? `<div class="row mut"><span>Estimated cuts</span><span>${res.dropped.map(id=>esc(P[byId.get(id)]?.n || "Unmodeled player "+id)).join(", ")}</span></div>` : ""}
     ${res.overflow && L.activeLimit ? `<div class="row mut"><span>Existing roster overflow</span><span>${res.overflow}</span></div>` : ""}
     <div class="row mut"><span>Lineup points by season</span><span></span></div>
-    ${['Rest of 2026', '2027', '2028', '2029', '2030', '2031'].map((lab, h) => `<div class="row"><span>${lab}</span><span>${sg(res.d[h])}</span></div>`).join('')}</div>`;
+    ${futureHorizons.map(h => `<div class="row"><span>${h ? 2026+h : 'Rest of 2026'}</span><span>${sg(res.d[h])}</span></div>`).join('')}</div>`;
 }
 // Paired Monte Carlo: same schedule and scoring shocks before and after a trade.
 function tradeOdds(a,b) {
@@ -1515,7 +1550,7 @@ function renderFinder() {
   const shown = fResults.list.map((r, i) => ({r, i})).filter(({r}) => (Number.isNaN(gmin) || r.mine >= gmin) && (Number.isNaN(gmax) || r.mine <= gmax));
   if (!fResults.list.length) { out.innerHTML = '<p class="empty">No market-fair deals that help both teams under these assumptions. Try another goal, position or team, a looser fairness setting, or sending more players.</p>'; return; }
   const nm = a => a.k ? `${esc(a.k.n)} <span class="mut">${f0(a.k.mv)}</span>` : `<span class="pos">${a.p.p}</span>${esc(a.p.n)} <span class="mut">${f0(a.p.mv)}</span>`;
-  out.innerHTML = `<p class="mut" style="margin:0 0 6px;font-size:12px">${shown.length} of ${fResults.list.length} deals${shown.length < fResults.list.length ? ' in that gain range' : ''}</p><div class="tw tall"><table data-key="finder"><thead><tr><th>You get</th><th class="l">You send</th><th class="l">From</th><th>Market: get / send</th><th>Market balance</th><th>Your gain</th><th>Their gain</th><th>Rest of 2026 / wk</th><th>Your score</th><th></th></tr></thead><tbody>${shown.map(({r, i}) => {
+  out.innerHTML = `<p class="mut" style="margin:0 0 6px;font-size:12px">${shown.length} of ${fResults.list.length} deals${shown.length < fResults.list.length ? ' in that gain range' : ''}</p><div class="tw tall"><table data-key="finder"><thead><tr><th>You get</th><th class="l">You send</th><th class="l">From</th><th>Market: get / send</th><th>Market balance</th><th>Your gain</th><th>Their gain</th><th>${OFFSEASON ? '2027' : 'Rest of 2026'} / wk</th><th>Your score</th><th></th></tr></thead><tbody>${shown.map(({r, i}) => {
     const bal = r.c.mSend / r.c.mGet - 1;
     return `<tr>
     <td data-s="${esc(r.c.x.p.n)}"><span class="pl"><span class="pos">${r.c.x.p.p}</span><button type="button" class="pname" data-pid="${r.c.x.p.id}">${esc(r.c.x.p.n)}</button><span class="meta"><span class="rk">${rankTxt(r.c.x.p)}</span> · ${esc(r.c.x.p.t || 'FA')} · ${r.c.x.p.age != null ? r.c.x.p.age.toFixed(0) : '—'} yrs</span></span></td>
@@ -1525,7 +1560,7 @@ function renderFinder() {
     <td data-v="${bal.toFixed(3)}">${Math.abs(bal) < 0.03 ? 'Even' : bal > 0 ? `You add ${pct(bal)}` : `You save ${pct(-bal)}`}</td>
     <td data-v="${r.mine.toFixed(0)}"><b>${sgv(r.mine)}</b></td>
     <td data-v="${r.b.rawOwn.toFixed(0)}">${sgv(r.b.rawOwn)}</td>
-    <td data-v="${(r.a.d[0] / Math.max(1, WEEKS[0])).toFixed(2)}">${sg(r.a.d[0] / Math.max(1, WEEKS[0]))}</td>
+    <td data-v="${(r.a.d[OFFSEASON ? 1 : 0] / Math.max(1, WEEKS[OFFSEASON ? 1 : 0])).toFixed(2)}">${sg(r.a.d[OFFSEASON ? 1 : 0] / Math.max(1, WEEKS[OFFSEASON ? 1 : 0]))}</td>
     <td data-v="${r.myScore.toFixed(0)}" class="${r.myScore >= 10 ? 'num-good' : ''}">${sgv(r.myScore)}</td>
     <td><button type="button" class="more fLoad" data-i="${i}">Open</button></td></tr>`; }).join('')}</tbody></table></div>
     <div class="legend"><span>Deals pass the market filter and must also be non-negative for the other team in its own mode</span><span>Your gain: what the deal does for your lineup in your goal's mode</span></div>`;
@@ -1627,7 +1662,7 @@ function renderLeague() {
   const si = L.simInfo;
   document.getElementById('v-league').innerHTML = `
     <div><h2>${esc(L.name)}</h2></div>
-${L.renewed ?  `<div class="tw"><table data-key="offseason"><thead><tr><th>Team</th><th>2027 lineup PPG</th><th>Future value</th><th>Pick value</th></tr></thead><tbody>${rows.slice().sort((a,b)=>b.fut-a.fut).map(r=>`<tr>${teamCell(r.t.name)}<td>${f1(r.t.wk)}</td><td>${f0(r.fut)}</td><td>${f0(r.kr)}</td></tr>`).join('')}</tbody></table></div>` : `    <div class="tw"><table data-key="league"><thead><tr><th>Team</th><th>Record</th><th>Points for</th><th class="l">Division</th><th>Projected record</th><th>Playoffs</th><th>Win division</th><th>Top seed</th><th>Projected seed</th><th>Rest of 2026 pts</th><th>Playoff lineup</th><th class="l">Mode</th><th>Now value</th><th>Future value</th><th>Future rank</th><th>Future w/o picks</th><th>Now index</th><th>Future index</th><th>Direction</th><th>Pick value</th><th>Core age</th></tr></thead>
+${OFFSEASON ?  `<div class="tw"><table data-key="offseason"><thead><tr><th>Team</th><th>2027 lineup PPG</th><th>Future value</th><th>Pick value</th></tr></thead><tbody>${rows.slice().sort((a,b)=>b.fut-a.fut).map(r=>`<tr>${teamCell(r.t.name)}<td>${f1(r.t.wk)}</td><td>${f0(r.fut)}</td><td>${f0(r.kr)}</td></tr>`).join('')}</tbody></table></div>` : `    <div class="tw"><table data-key="league"><thead><tr><th>Team</th><th>Record</th><th>Points for</th><th class="l">Division</th><th>Projected record</th><th>Playoffs</th><th>Win division</th><th>Top seed</th><th>Projected seed</th><th>Rest of 2026 pts</th><th>Playoff lineup</th><th class="l">Mode</th><th>Now value</th><th>Future value</th><th>Future rank</th><th>Future w/o picks</th><th>Now index</th><th>Future index</th><th>Direction</th><th>Pick value</th><th>Core age</th></tr></thead>
     <tbody>${rows.map(r => `<tr>${teamCell(r.t.name)}<td data-v="${r.t.w + r.t.tie / 2}">${r.t.w}-${r.t.l}${r.t.tie ? '-' + r.t.tie : ''}</td><td>${f1(r.t.pf)}</td><td class="l">${esc(r.t.divName || '—')}</td><td data-v="${r.t.sim.expW.toFixed(2)}">${f1(r.t.sim.expW)}-${f1(r.t.sim.expL)}</td><td data-v="${r.t.sim.pPO}" ${tipA(L.pfSpot && L.divs ? `Division ${pct(r.t.sim.pDiv)} · points-for spot ${pct(r.t.sim.pPF)}` : '')}><b>${pct(r.t.sim.pPO)}</b></td><td data-v="${r.t.sim.pDiv || 0}">${L.divs ? pct(r.t.sim.pDiv) : '—'}</td><td data-v="${r.t.sim.p1}">${pct(r.t.sim.p1)}</td><td data-v="${r.t.sim.expRank}">${r.t.sim.expRank.toFixed(1)}</td><td>${f0(r.t.projRos)}</td><td data-v="${playoffLineup(r.t) ?? -1}" ${tipA('Best lineup, average points per remaining playoff week: ' + (poRank(r.t) ? ord(poRank(r.t)) + ' of ' + n : '—'))}>${f1(playoffLineup(r.t))}</td><td class="l">${modeChip(r.t.mode)}</td><td>${f0(r.now)}</td><td><b>${f0(r.fut)}</b></td><td>${futRank.indexOf(r.t.name) + 1}</td><td>${f0(LI.get(r.t.name).futNP)}</td><td data-v="${LI.get(r.t.name).iNow.toFixed(1)}">${f0(LI.get(r.t.name).iNow)}</td><td data-v="${LI.get(r.t.name).iFut.toFixed(1)}">${f0(LI.get(r.t.name).iFut)}</td><td data-v="${LI.get(r.t.name).dir.toFixed(1)}" ${tipA('Future index minus now index: positive = built for later, negative = built for now')}>${dirTxt(LI.get(r.t.name).dir)}</td><td>${f0(r.kr)}</td><td>${r.age ? r.age.toFixed(1) : '—'}</td></tr>`).join('')}</tbody></table></div>
     <div class="legend"><span>Now value: contender values of players only</span><span>Future value: rebuilder values of players plus picks</span><span>Index: 100 = league average, so now and future compare directly</span><span>Direction: future index minus now index</span><span>${si.weeksLeft ? `Simulated ${si.weeksLeft} regular-season weeks left, 6,000 times` : 'Regular season complete'}</span>${L.pfSpot && L.divs ? '<span>Playoffs: 3 division winners and the next 2 best records, seeded 1-5 by record; seed 6 is the most points for among the rest</span>' : ''}</div>
     <div class="panel"><h3>Playoff seed odds</h3>
@@ -1657,23 +1692,23 @@ function renderPicks() {
   
   document.getElementById('v-picks').innerHTML = `
     <div><h2>Rookie picks</h2><p class="lede">Draft capital is future value only. Contender value is zero; market value remains separate.</p></div>
-${L.renewed && (L.hideDraft || !L.orderKnown) ?  `<p>${L.hideDraft ? '2027 picks excluded after the draft starts.' : 'No confirmed 2027 order. Picks use the average of all slots.'}</p>` : `    <div class="panel"><h3>${L.orderKnown ? 'Sleeper' : 'Projected'} 2027 draft order</h3>
+${L.renewed && (L.hideDraft || !L.orderKnown) ?  `<p>${L.hideDraft ? '2027 draft complete or live selections unavailable.' : 'No confirmed 2027 order. Picks use the average of all slots.'}</p>` : `    <div class="panel"><h3>${L.orderKnown ? 'Sleeper' : 'Projected'} 2027 draft order</h3>
       ${isCompact() ? heatStrip(firsts.map(k => ({title: `<button type="button" class="tname" data-team="${esc(k.orig)}">${esc((L.teamBy.get(k.orig) || {}).label || k.orig)}</button>`,
-          meta: `${k.o !== k.orig ? `owned by ${esc(k.o)} · ` : ''}expected 1.${String(Math.round(k.exp)).padStart(2, '0')} · top 3 ${pct(k.slotP.slice(0, 3).reduce((a, b) => a + b, 0))}`, p: k.slotP, tip: esc(k.orig)})), n, k => k + 1, 'Chance (%) of each first-round pick, 1.01 to 1.' + String(n).padStart(2, '0')) :
+          meta: `${k.o !== k.orig ? `owned by ${esc(k.o)} · ` : ''}${slotLabel(k)} · top 3 ${pct(k.slotP.slice(0, 3).reduce((a, b) => a + b, 0))}`, p: k.slotP, tip: esc(k.orig)})), n, k => k + 1, 'Chance (%) of each first-round pick, 1.01 to 1.' + String(n).padStart(2, '0')) :
       `<div class="tw"><table data-key="draftodds"><thead><tr><th>Original team</th><th class="l">Pick owner</th><th>Expected slot</th><th>Top 3</th>${Array.from({length: n}, (_, s) => `<th>1.${String(s + 1).padStart(2, '0')}</th>`).join('')}</tr></thead>
       <tbody>${firsts.map(k => `<tr>${teamCell(k.orig)}<td class="l">${esc(k.o)}${k.o !== k.orig ? ' <span class="chip">traded</span>' : ''}</td><td data-v="${k.exp}"><b>${k.exp.toFixed(1)}</b></td><td data-v="${k.slotP.slice(0, 3).reduce((a, b) => a + b, 0)}">${pct(k.slotP.slice(0, 3).reduce((a, b) => a + b, 0))}</td>${k.slotP.map((v, s) => heatTd(v, `${esc(k.orig)} at 1.${String(s + 1).padStart(2, '0')}: <b>${pct(v)}</b>`, v >= 0.005 ? pct(v) : '')).join('')}</tr>`).join('')}</tbody></table></div>`}
-      <div class="legend"><span>Projected order: ${firsts.map((k, i) => `${i + 1}. ${esc(k.orig)}${k.o !== k.orig ? ` (to ${esc(k.o)})` : ''}`).join(' · ')}</span><span>${L.orderKnown ? 'Sleeper draft slots' : 'Estimate from reverse regular-season standings. Playoff results can change the order.'}</span></div></div>
+      <div class="legend"><span>Remaining slots · ${firsts.map(k => `${slotLabel(k)} ${esc(k.orig)}${k.o !== k.orig ? ` (to ${esc(k.o)})` : ''}`).join(' · ')}</span><span>${L.orderKnown ? 'Sleeper draft slots' : L.placed ? 'Reverse record, lower PF first for ties. Playoff teams pick in reverse finish order. Open pairs share equal weight.' : 'Estimate from reverse regular-season standings. Playoff results can change the order.'}</span></div></div>
 `}    <div class="grid2">
       <div class="panel"><h3>Pick capital by team</h3><div class="tw"><table data-key="pickcap"><thead><tr><th>Team</th><th>Picks</th><th>Firsts</th><th>Contender</th><th>Rebuilder</th><th>Market</th></tr></thead><tbody>${byTeam.map(r => `<tr>${teamCell(r.t.name)}<td>${r.n}</td><td>${r.firsts}</td><td>${f0(r.c)}</td><td><b>${f0(r.r)}</b></td><td>${f0(r.mv)}</td></tr>`).join('')}</tbody></table></div></div>
       <div class="panel"><h3>Value by slot, 2027 draft</h3>
-        <div class="tw tall"><table data-key="slotval"><thead><tr><th>Slot</th><th>Hit rate</th><th>Star rate</th><th>Contender</th><th>Rebuilder</th></tr></thead><tbody>${SL.slice(0, Math.min(SL.length, L.rounds * 12)).map((r, i) => { const v = slotVal(Math.round(i * n / 12) + 1, 2027); return `<tr><td><b>${r.slot}</b></td><td>${pct(r.hit)}</td><td>${pct(r.star)}</td><td>${f0(v[0])}</td><td>${f0(v[1])}</td></tr>`; }).join('')}</tbody></table></div>
-        <div class="legend"><span>Hit and star rates: legacy peak-season Draft Study tiers (not sustained success)</span><span>Values: points past picks at each slot actually scored above a replacement starter in years 1 to 3, extended through 2031, so a big star counts for more than a borderline one</span></div></div>
+        <div class="tw tall"><table data-key="slotval"><thead><tr><th>Slot</th><th>Hit rate</th><th>Star rate</th><th>Rookie PAR</th><th>Contender</th><th>Rebuilder</th></tr></thead><tbody>${SL.slice(0, Math.min(SL.length, L.rounds * 12)).map((r, i) => { const v = slotVal(Math.round(i * n / 12) + 1, 2027); return `<tr><td><b>${r.slot}</b></td><td>${pct(r.hit)}</td><td>${pct(r.star)}</td><td>${f1(r.rookiePAR)}</td><td>${f0(v[0])}</td><td>${f0(v[1])}</td></tr>`; }).join('')}</tbody></table></div>
+        <div class="legend"><span>Rookie PAR is historical first-year points above replacement, shown separately from trade values.</span><span>Hit and star rates: legacy peak-season Draft Study tiers (not sustained success)</span><span>Values: points past picks at each slot actually scored above a replacement starter in years 1 to 3, extended through 2031, so a big star counts for more than a borderline one</span></div></div>
     </div>
     <div class="panel"><h3>Every pick</h3><div class="tw tall"><table data-key="allpicks"><thead><tr><th>Pick</th><th class="l">Original team</th><th class="l">Owner</th><th>Projected slot</th><th>Contender</th><th>Rebuilder</th><th>Market</th></tr></thead><tbody>${all.map(k => `<tr><td class="l" data-s="${k.season}-${k.round}"><b>${k.season} ${ord(k.round)}</b></td><td class="l">${esc(k.orig)}</td><td class="l">${esc(k.o)}${k.o !== k.orig ? ' <span class="chip">traded</span>' : ''}</td><td data-v="${k.season === 2027 ? k.exp : 99}">${slotLabel(k)}</td><td>${f0(k.c)}</td><td><b>${f0(k.rb)}</b></td><td>${f0(k.mv)}</td></tr>`).join('')}</tbody></table></div></div>`;
 }
 
 // ---------- signals view ----------
-let sPos = '', sTrend = '';
+let sPos = '';
 // whole-tab filter: '' all players, '__fa' available (free agents), '__me' my team; remembered in this browser
 let sScope = (() => { try { return store.get('wr-sig-scope') || ''; } catch (e) { return ''; } })();
 const scopeOK = p => !sScope || (sScope === '__fa' ? p.o === 'Free agent' : p.o === ME);
@@ -1688,7 +1723,7 @@ function pickupList() {
 }
 function opportunityList(all) {
   // sudden new opportunity: a teammate went out, or the role jumped in the last 3 games (ranked by size of the jump)
-  return P.filter(p => p.proj[0] != null && p.proj[0] >= 5).map(p => {
+  return P.filter(p => p.proj[OFFSEASON?1:0] != null && p.proj[OFFSEASON?1:0] >= 5).map(p => {
     const why = []; let score = 0;
     if (p.ol && (p.ol.kind === 'gain' || p.ol.kind === 'risk')) { why.push(p.ol.text); score += p.ol.kind === 'gain' ? 0.3 : 0.15; }
     const t = p.tr;
@@ -1704,7 +1739,7 @@ function opportunityList(all) {
 function renderSignals() {
   const opp = opportunityList().filter(x => scopeOK(x.p)), pick = pickupList();
   const q = (document.getElementById('sSearch') || {}).value || '', own = (document.getElementById('sOwner') || {}).value || '';
-  const rows = P.filter(p => scopeOK(p) && POSF(sPos, p) && (!q || p.n.toLowerCase().includes(q.trim().toLowerCase())) && ownOK(own, p) && trOK(sTrend, p))
+  const rows = P.filter(p => scopeOK(p) && POSF(sPos, p) && (!q || p.n.toLowerCase().includes(q.trim().toLowerCase())) && ownOK(own, p))
     .sort((a, b) => (b.sig ?? -99) - (a.sig ?? -99));
   const share = p => p.p === 'RB' ? `${pct(p.car)} car · ${pct(p.tgt)} tgt` : p.p === 'QB' ? '—' : `${pct(p.tgt)} tgt`;
   const el = document.getElementById('v-signals');
@@ -1721,29 +1756,26 @@ function renderSignals() {
       : `<p class="empty">Starts ${histStartTxt()}, once two weeks of values from the current model are available.</p>`}` : ''}
     <div><h2>Who to pick up</h2></div>
     <div class="controls"><span class="mut">Rank for</span><div class="seg" id="sPick" role="group" aria-label="Rank pickups for">${(OFFSEASON ? [['long', 'Long term']] : [['now', 'This season'], ['long', 'Long term']]).map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${sPick === v}">${t}</button>`).join('')}</div></div>
-    <div class="panel"><div class="tw"><table data-key="pickups"><thead><tr><th>Player</th><th>${sPick === 'long' ? 'Rebuilder' : 'Win now'}</th><th>Rest of 2026</th><th>Playoff PPG</th><th>2026 PPG</th><th>${sPick === 'long' ? 'Win now' : 'Rebuilder'}</th><th>Trend</th><th class="l">Why now</th></tr></thead>
-      <tbody>${pick.map(x => `<tr>${plCell(x.p)}<td data-v="${x.v.toFixed(0)}"><b>${f0(x.v)}</b></td><td>${f1(x.p.proj[0])}</td><td>${x.p.po ? f1(x.p.po.i) : '—'}</td><td>${f1(x.p.ppg)}<span class="mut"> /${x.p.g}g</span></td><td>${f0(sPick === 'long' ? winNow(x.p) : x.p.rb)}</td>${trCell(x.p)}<td class="ol">${x.why.map(esc).join('<br>') || '<span class="mut">—</span>'}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">No free agents with a projection.</td></tr>'}</tbody></table></div>
+    <div class="panel"><div class="tw"><table data-key="pickups"><thead><tr><th>Player</th><th>${sPick === 'long' ? 'Rebuilder' : 'Win now'}</th>${OFFSEASON?'<th>2027 PPG</th><th>2028 PPG</th>':'<th>Rest of 2026</th><th>Playoff PPG</th>'}<th>2026 PPG</th><th>${OFFSEASON?'Contender':sPick === 'long' ? 'Win now' : 'Rebuilder'}</th><th class="l">Why now</th></tr></thead>
+      <tbody>${pick.map(x => `<tr>${plCell(x.p)}<td data-v="${x.v.toFixed(0)}"><b>${f0(x.v)}</b></td><td>${f1(x.p.proj[OFFSEASON?1:0])}</td><td>${OFFSEASON?f1(x.p.proj[2]):x.p.po ? f1(x.p.po.i) : '—'}</td><td>${f1(x.p.ppg)}<span class="mut"> /${x.p.g}g</span></td><td>${f0(OFFSEASON?x.p.c:sPick === 'long' ? winNow(x.p) : x.p.rb)}</td><td class="ol">${x.why.map(esc).join('<br>') || '<span class="mut">—</span>'}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">No free agents with a projection.</td></tr>'}</tbody></table></div>
       <div class="legend"><span>Free agents only, ranked by ${sPick === 'long' ? 'rebuilder value (2027 on)' : 'Win now: expected value for the rest of this season, playoffs included'}</span><span>Why now: a teammate is out or his role jumped in the last 3 games</span></div></div>
-    <div><h2>Role changes</h2></div>
-    <div class="panel"><div class="tw"><table data-key="opp"><thead><tr><th>Player</th><th class="l">Owner</th><th>Rest of 2026</th><th>2026 PPG</th><th>Trend</th><th class="l">Why</th></tr></thead>
-      <tbody>${opp.map(x => `<tr>${plCell(x.p)}${ownerCell(x.p)}<td><b>${f1(x.p.proj[0])}</b></td><td>${f1(x.p.ppg)}</td>${trCell(x.p)}<td class="ol">${x.why.map(esc).join('<br>')}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">Nothing new this week.</td></tr>'}</tbody></table></div>
-      <div class="legend"><span>Biggest role changes this week, any roster, ranked by the size of the jump</span></div></div>
+    <div><h2>${OFFSEASON?'2026 role changes':'Role changes'}</h2></div>
+    <div class="panel"><div class="tw"><table data-key="opp"><thead><tr><th>Player</th><th class="l">Owner</th><th>${OFFSEASON?'2027 PPG':'Rest of 2026'}</th><th>2026 PPG</th><th class="l">Why</th></tr></thead>
+      <tbody>${opp.map(x => `<tr>${plCell(x.p)}${ownerCell(x.p)}<td><b>${f1(x.p.proj[OFFSEASON?1:0])}</b></td><td>${f1(x.p.ppg)}</td><td class="ol">${x.why.map(esc).join('<br>')}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Nothing new this week.</td></tr>'}</tbody></table></div>
+      <div class="legend"><span>Biggest role changes in the latest games, any roster, ranked by the size of the jump</span></div></div>
     <div><h2>Every player</h2></div>
     <div class="controls">
       <input type="search" id="sSearch" placeholder="Search players" aria-label="Search players" value="${esc(q)}">
       <div class="seg" id="sPos" role="group" aria-label="Position">${['', 'QB', 'RB', 'WR', 'TE', 'FLEX'].map(v => `<button type="button" data-v="${v}" aria-pressed="${sPos === v}">${v || 'All'}</button>`).join('')}</div>
       <select id="sOwner" aria-label="Owner"></select>
-      <select id="sTrend" aria-label="Trend"><option value="">Any trend</option><option value="up">Trending up</option><option value="down">Trending down</option></select>
     </div>
-    <div class="tw tall"><table data-key="signals"><thead><tr><th>Player</th><th class="l">Owner</th><th>2026 PPG</th><th>Rest of 2026</th><th>Expected PPG</th><th>Usage</th><th>Snaps</th><th>Snaps, last 3</th><th>Share, last 3</th><th>Trend</th><th>TD / game</th><th>Signal</th><th class="l">Opportunity</th></tr></thead>
-      <tbody>${rows.map(p => `<tr>${plCell(p)}${ownerCell(p)}<td>${f1(p.ppg)}</td><td>${f1(p.proj[0])}</td><td>${f1(p.xp)}</td><td data-v="${(p.p === 'RB' ? p.car : p.tgt) ?? -1}">${share(p)}</td><td>${pct(p.snap)}</td><td>${p.tr ? pct(p.tr.sn[1]) : '—'}</td><td>${p.tr && p.tr.sh[1] != null ? pct(p.tr.sh[1]) : '—'}</td>${trCell(p)}<td>${f1(p.td)}</td>${sigCell(p)}${olCell(p)}</tr>`).join('')}</tbody></table></div>`;
+    <div class="tw tall"><table data-key="signals"><thead><tr><th>Player</th><th class="l">Owner</th><th>2026 PPG</th><th>${OFFSEASON?'2027 PPG':'Rest of 2026'}</th><th>Expected PPG</th><th>Usage</th><th>Snaps</th><th>Snaps, last 3</th><th>Share, last 3</th><th>TD / game</th><th>Signal</th><th class="l">Opportunity</th></tr></thead>
+      <tbody>${rows.map(p => `<tr>${plCell(p)}${ownerCell(p)}<td>${f1(p.ppg)}</td><td>${f1(p.proj[OFFSEASON?1:0])}</td><td>${f1(p.xp)}</td><td data-v="${(p.p === 'RB' ? p.car : p.tgt) ?? -1}">${share(p)}</td><td>${pct(p.snap)}</td><td>${p.tr ? pct(p.tr.sn[1]) : '—'}</td><td>${p.tr && p.tr.sh[1] != null ? pct(p.tr.sh[1]) : '—'}</td><td>${f1(p.td)}</td>${sigCell(p)}${olCell(p)}</tr>`).join('')}</tbody></table></div>`;
   const so = document.getElementById('sOwner'); fillOwner(so); so.value = own;
-  document.getElementById('sTrend').value = sTrend;
   const ss = document.getElementById('sSearch');
   if (keep) { ss.focus(); ss.setSelectionRange(ss.value.length, ss.value.length); }
   ss.addEventListener('input', renderSignals);
   so.addEventListener('change', renderSignals);
-  document.getElementById('sTrend').addEventListener('change', e => { sTrend = e.target.value; renderSignals(); });
   el.querySelectorAll('#sPos button').forEach(b => b.addEventListener('click', () => { sPos = b.dataset.v; renderSignals(); }));
   el.querySelectorAll('#sPick button').forEach(b => b.addEventListener('click', () => { sPick = b.dataset.v; try { store.set('wr-pick-rank', sPick); } catch (e) {} renderSignals(); }));
   el.querySelectorAll('#sScope button').forEach(b => b.addEventListener('click', () => { sScope = b.dataset.v; try { store.set('wr-sig-scope', sScope); } catch (e) {} renderSignals(); }));
@@ -1783,7 +1815,7 @@ document.addEventListener('click', e => {
 });
 // on phones each card shows the most useful fields first; the rest open with a tap
 const CARD_KEYS = ['You send', 'From', 'Your gain', 'Market: get / send', 'Why', 'Why now', 'Owner', 'Pick owner', 'Record', 'Playoffs', 'Win division', 'Projected seed', 'Playoff lineup',
-  'Value to you', 'Value to them', 'Win now', 'Contender', 'Rebuilder', 'Market', 'Trend', 'Rest of 2026', 'Playoff PPG', 'Sell by', '4-week move', 'Expected PPG', 'Signal',
+  'Value to you', 'Value to them', 'Win now', 'Contender', 'Rebuilder', 'Market', 'Rest of 2026', 'Playoff PPG', 'Sell by', '4-week move', 'Expected PPG', 'Signal',
   'Hit rate', 'Star', 'Bust', '3-year PPG', 'Trend per year', 'Projected slot', 'Picks', 'Firsts', 'Now value', 'Future value', 'Direction', 'Slot', ''];
 const CARD_MAX = 6;
 function labelTable(t) {
@@ -1838,7 +1870,7 @@ function renderMethod() {
   const valueCv = M.valuationBacktest || [];
   document.getElementById('mValueCv').innerHTML = '<thead><tr><th>Position</th><th>Horizon</th><th>N</th><th>Rank correlation</th><th>Baseline rank</th><th>Value MAE</th><th>Baseline MAE</th></tr></thead><tbody>' + valueCv.map(x=>`<tr><td>${esc(x.pos)}</td><td>${x.h}</td><td>${f0(x.n)}</td><td>${f1(x.rank_corr)}</td><td>${f1(x.baseline_rank_corr)}</td><td>${f1(x.mae)}</td><td>${f1(x.baseline_mae)}</td></tr>`).join('') + '</tbody>';
   document.getElementById('mBuilt').textContent = `Projections built ${M.built} from nflverse data through week ${M.modelWeek ?? M.throughWeek}. League data ${L.live ? 'loaded live from Sleeper' : 'from the weekly build'}.`;
-  document.getElementById('asof').textContent = OFFSEASON ? `2027 offseason · model through 2026 week ${M.modelWeek} · built ${M.built}` : `2026 season · stats through week ${M.throughWeek} · built ${M.built}`;
+  document.getElementById('asof').textContent = OFFSEASON ? `2027 offseason${PREVIEW ? " preview" : ""} · model through 2026 week ${M.modelWeek} · built ${M.built}` : `2026 season · stats through week ${M.throughWeek} · built ${M.built}`;
 }
 
 // ---------- player view ----------
@@ -1880,9 +1912,8 @@ function openPlayer(id) {
       <div class="stat"><div class="k">Rebuilder value</div><div class="v">${f0(p.rb)}</div><div class="s">to ${esc(ME)}: ${f0(valTo(ME, p))}</div></div>
       <div class="stat"><div class="k">Market value</div><div class="v">${f0(p.mv)}</div><div class="s">${p.mrank ? `market rank ${p.mrank} · ours ${p.orank}` : 'not ranked by the market'}</div></div>
       ${sellBy(p) ? `<div class="stat"><div class="k">Sell by</div><div class="v">${SELL_LAB[sellBy(p).h]}</div><div class="s">${sellBy(p).h === 1 ? "2027 projects under half of this season's pace, near his position's age cliff" : sellBy(p).h < 6 ? `${SEASON_LAB[sellBy(p).h]} projected at ${Math.round(100 * sellBy(p).v[sellBy(p).h] / sellBy(p).best)}% of his best season` : 'holds 60%+ of his best season through 2031'}</div></div>` : ''}
-      <div class="stat"><div class="k">Usage trend</div><div class="v">${p.tr ? (p.tr.dir > 0 ? '<span class="up">▲</span> Up' : p.tr.dir < 0 ? '<span class="dn">▼</span> Down' : 'Steady') : '—'}</div><div class="s">${p.tr ? `snaps ${pct(p.tr.sn[0])} → ${pct(p.tr.sn[1])}${p.tr.sh[0] != null ? ` · ${sn} ${pct(p.tr.sh[0])} → ${pct(p.tr.sh[1])}` : ''}` : 'needs 5+ full games'}</div></div>
     </div>
-    ${p.po ? `<div class="panel"><h3>Fantasy playoffs, remaining weeks</h3>
+    ${!OFFSEASON && p.po ? `<div class="panel"><h3>Fantasy playoffs, remaining weeks</h3>
       <p class="lede keep">${f1(p.po.i)} PPG if he plays · plays ${pct(p.po.a)} of playoff weeks on average · ${f1(p.po.e)} expected a week counting missed games</p>
       <div class="tw"><table><thead><tr><th>Week</th><th class="l">Opponent</th><th class="l">Matchup</th><th>Chance he plays</th><th>If he plays</th><th>Expected</th></tr></thead>
       <tbody>${p.po.w.map((w, i) => `<tr><td class="l"><b>Week ${PO_WEEKS[i]}</b></td>${w[0] ? `<td class="l">${w[1] ? 'vs' : '@'} ${esc(w[0])}</td><td class="l">${mTxt(w[2])}</td><td>${pct(w[3])}</td><td>${f1(p.po.h * w[2])}</td><td><b>${f1(p.po.h * w[2] * w[3])}</b></td>` : '<td class="l"><span class="chip">Bye</span></td><td></td><td></td><td></td><td><b>0.0</b></td>'}</tr>`).join('')}</tbody></table></div></div>` : ''}
@@ -1892,7 +1923,7 @@ function openPlayer(id) {
       ${weekChart(p.w26 || [], {share: sn})}</div>
     <div class="panel"><h3>2025 week by week</h3>${weekChart((p.w25 || []).map(r => [r[0], r[1]]), {past: true})}</div>
     <div class="panel"><h3>Projections</h3><div class="tw"><table><thead><tr><th>Season</th><th>PPG if healthy</th><th>10th to 90th</th><th>Healthy chance</th>${sellBy(p) ? '<th>Value vs best season</th>' : ''}</tr></thead>
-      <tbody>${HZ.map(h => `<tr><td>${hz[h]}</td><td><b>${f1(p.proj[h])}</b></td><td>${f1(p.lo[h])} to ${f1(p.hi[h])}</td><td>${pct(p.ph[h])}</td>${sellBy(p) ? `<td>${h ? pct(sellBy(p).v[h] / sellBy(p).best) : '—'}</td>` : ''}</tr>`).join('')}</tbody></table></div></div>`;
+      <tbody>${futureHorizons.map(h => `<tr><td>${hz[h]}</td><td><b>${f1(p.proj[h])}</b></td><td>${f1(p.lo[h])} to ${f1(p.hi[h])}</td><td>${pct(p.ph[h])}</td>${sellBy(p) ? `<td>${h ? pct(sellBy(p).v[h] / sellBy(p).best) : '—'}</td>` : ''}</tr>`).join('')}</tbody></table></div></div>`;
   // phone cards: label each cell with its column (main-view tables get this from labelTable)
   document.querySelectorAll('#pvBody table').forEach(t => { const hs = [...t.querySelectorAll('thead th')].map(th => th.textContent.trim());
     [...t.tBodies[0].rows].forEach(tr => [...tr.cells].forEach((td, i) => { if (hs[i]) td.dataset.label = hs[i]; })); });
@@ -2231,7 +2262,10 @@ function valueChart(id) {
 }
 fetch('history.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).then(h => {
   if (!h || !h.dates || !h.dates.length) return; HIST = h;
-  if (L) { renderPlayers(); renderSignals(); renderTeam(); renderLeague(); }
+  if (L) {
+    renderPlayers(); renderSignals(); renderTeam(); renderLeague();
+    if (!document.getElementById('v-succession-expanded').hidden) renderExpanded();
+  }
 }).catch(() => {});
 
 // ---------- projection tracker (track.json: each week's last pre-game projections vs what happened) ----------
@@ -2271,15 +2305,16 @@ function gradeTrade(tr) {
 const netTxt = v => v == null ? '—' : `<span class="${v > 0.5 ? 'up' : v < -0.5 ? 'dn' : ''}">${sgv(v)}</span>`;
 
 __SUCCESSION_JS__
+__EXPANDED_JS__
 // ---------- routing ----------
-const TABS = ['team', 'week', 'players', 'trade', 'league', 'picks', 'study', 'succession', 'signals', 'method'];
+const TABS = ['team', 'week', 'players', 'trade', 'league', 'picks', 'study', 'succession', 'succession-expanded', 'signals', 'method'];
 function show() {
   const tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'team';
   TABS.forEach(t => { document.getElementById('v-' + t).hidden = t !== tab; });
   document.querySelectorAll('nav.tabs a').forEach(a => { if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-  if (tab === 'succession') {
-    renderSuccession();
-    const link = document.querySelector('[data-tab="succession"]');
+  if (tab === 'succession' || tab === 'succession-expanded') {
+    if (tab === 'succession') renderSuccession(); else renderExpanded();
+    const link = document.querySelector(`[data-tab="${tab}"]`);
     link.parentElement.scrollLeft = Math.max(0, link.offsetLeft - link.parentElement.clientWidth / 2);
   }
   if (tab === 'trade' && !tradeReady && L) initTrade();
@@ -2287,6 +2322,7 @@ function show() {
 function renderAll() {
   if (!L) return;
   if (!document.getElementById('v-succession').hidden) renderSuccession();
+  if (!document.getElementById('v-succession-expanded').hidden) renderExpanded();
   fillOwner(pOwner); finderControls(); if (!fResults) renderFinder(); renderTeam(); renderWeek(); renderPlayers(); renderLeague(); renderPicks(); renderSignals(); renderMethod();
   if (tradeReady) { const a = tA.value, b = tB.value; teamOptions(tA, a); teamOptions(tB, b); }
 }
@@ -2374,9 +2410,13 @@ document.getElementById('lgShare').addEventListener('click', async e => {
 setLeague(D.raw, {isDefault: true});
 renderStudy(); show();
 (async () => {
-  const want = new URLSearchParams(location.search).get('league') || store.get('wr-league');
+  const params = new URLSearchParams(location.search);
+  const want = params.get('league') || (params.get('season')==='2026' ? null : store.get('wr-league'));
   if (want && want !== M.leagueId) loadLeagueId(want);
-  else { try { const raw = await fetchLeagueRaw(M.leagueId); if (L.isDefault) { const keep = TEAMVIEW; setLeague(raw, {isDefault: true, live: true}); if (L.teamBy.has(keep)) { TEAMVIEW = keep; renderTeam(); } } } catch (e) {} }
+  else { try { const raw = await fetchLeagueRaw(M.leagueId);
+    const next = await renewedLeague(raw).catch(()=>null);
+    if (next && L.isDefault) { setLeague(next, {live:true, meUid:L.teamBy.get(ME)?.uid}); return; }
+    if (L.isDefault) { const keep = TEAMVIEW; setLeague(raw, {isDefault: true, live: true}); if (L.teamBy.has(keep)) { TEAMVIEW = keep; renderTeam(); } } } catch (e) {} }
 })();
 })();
 </script>

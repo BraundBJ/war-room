@@ -16,6 +16,35 @@ import sys
 SRC, OUT = sys.argv[1:3]
 files = sorted(glob.glob(os.path.join(SRC, "*.json")))
 snaps = [json.load(open(f)) for f in files]
+# Use one immutable forecast cohort per month. Keep delisted prices explicitly missing.
+import bisect
+import statistics
+checks = []
+cohorts = {}
+days = [datetime.date.fromisoformat(s['date']) for s in snaps]
+for i, snap in enumerate(snaps):
+    if snap.get('expandedV1'):
+        cohorts.setdefault(snap['date'][:7], i)
+for months, delay in [(6, 183), (12, 365), (24, 730)]:
+    returns, missing, count = [], 0, 0
+    for i in cohorts.values():
+        due = days[i] + datetime.timedelta(days=delay)
+        j = bisect.bisect_left(days, due)
+        if j >= len(days) or (days[j]-due).days > 7:
+            continue
+        count += 1
+        h = '2' if months == 24 else '1'
+        calls = snaps[i]['expandedV1']
+        ranked = sorted((pid for pid, row in calls.items() if h in row), key=lambda pid: -calls[pid][h])
+        for pid in ranked[:20]:
+            before = snaps[i]['players'].get(pid, [None]*3)[2]
+            after = snaps[j]['players'].get(pid, [None]*3)[2]
+            if before and after is not None:
+                returns.append(after / before - 1)
+            else:
+                missing += 1
+    checks.append(dict(months=months, n=len(returns), cohorts=count, missing=missing,
+                       median=round(statistics.median(returns), 4) if returns else None))
 if snaps:
     last = datetime.date.fromisoformat(snaps[-1]["date"])
     keep = []
@@ -38,7 +67,7 @@ def pack(key):
     return out
 
 
-H = {"dates": dates, "p": pack("players"), "k": pack("picks"),
+H = {"expandedMarket": checks, "dates": dates, "p": pack("players"), "k": pack("picks"),
      "versions": [s.get("modelVersion", "valuation-v1") for s in snaps],
      "scaleC": [s.get("scaleC") for s in snaps], "scaleR": [s.get("scaleR") for s in snaps]}
 os.makedirs(os.path.dirname(os.path.abspath(OUT)), exist_ok=True)
